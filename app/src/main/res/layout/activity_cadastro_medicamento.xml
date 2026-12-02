@@ -40,7 +40,7 @@
         </RadioGroup>
 
         <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Dosagem *" android:textColor="#586482" android:textSize="13sp" android:textStyle="bold"/>
-        <EditText android:id="@+id/etDosagem" android:layout_width="match_parent" android:layout_height="54dp" android:layout_marginTop="6dp" android:layout_marginBottom="12dp" android:background="@drawable/bg_edittext" android:paddingHorizontal="14dp" android:hint="Ex.: 250 mg, 10 ml, 5%" android:singleLine="true" android:textColor="#26345D" android:textSize="16sp"/>
+        <EditText android:id="@+id/etDosagem" android:layout_width="match_parent" android:layout_height="54dp" android:layout_marginTop="6dp" android:layout_marginBottom="12dp" android:background="@drawable/bg_edittext" android:paddingHorizontal="14dp" android:hint="Ex.: 250 mg, 10 ml, 10 UI" android:singleLine="true" android:textColor="#26345D" android:textSize="16sp"/>
 
         <TextView android:id="@+id/tvUnidadeQuantidade" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Quantidade por dose (comprimidos) *" android:textColor="#586482" android:textSize="13sp" android:textStyle="bold"/>
         <EditText android:id="@+id/etQuantidade" android:layout_width="match_parent" android:layout_height="54dp" android:layout_marginTop="6dp" android:layout_marginBottom="16dp" android:background="@drawable/bg_edittext" android:paddingHorizontal="14dp" android:hint="Ex.: 1" android:inputType="number" android:singleLine="true" android:textColor="#26345D" android:textSize="16sp"/>
