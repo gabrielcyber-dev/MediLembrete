@@ -6,4 +6,5 @@
     <color name="med_identificacao_ciano">#10F0FF</color>
     <color name="med_identificacao_verde">#8EEB10</color>
     <color name="med_identificacao_laranja_claro">#FF980F</color>
+    <color name="launcher_background">#1A4FBF</color>
 </resources>
