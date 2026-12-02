@@ -56,6 +56,7 @@ public final class AgendadorNotificacoes {
         intent.putExtra("dosagem", medicamento.getDosagem() == null ? "" : medicamento.getDosagem());
         intent.putExtra("forma", medicamento.getForma());
         intent.putExtra("quantidade", String.valueOf(medicamento.getQuantidadePorDose()));
+        intent.putExtra("observacoes", medicamento.getObservacoes() == null ? "" : medicamento.getObservacoes());
         intent.putExtra("horario", horario);
         intent.putExtra("instante", instante);
         int requestCode = (medicamento.getId() + "|" + horario).hashCode();
@@ -71,6 +72,52 @@ public final class AgendadorNotificacoes {
                 }
             } else {
                 alarm.set(AlarmManager.RTC_WAKEUP, instante, pending);
+            }
+        }
+    }
+
+    /**
+     * Cancela os alarmes antigos de um medicamento antes de editar ou excluir.
+     * Os PendingIntents são identificados pelo ID do medicamento e pelo horário.
+     */
+    public static void cancelar(Context context, Medicamento medicamento) {
+        if (medicamento == null) {
+            return;
+        }
+
+        int intervalo = medicamento.getIntervaloHoras();
+        if (intervalo <= 0 || 24 % intervalo != 0) {
+            return;
+        }
+
+        String[] partes = medicamento.getHorarioInicial().split(":");
+        int minutosIniciais = Integer.parseInt(partes[0]) * 60
+                + Integer.parseInt(partes[1]);
+        int quantidade = 24 / intervalo;
+
+        AlarmManager alarm = (AlarmManager) context.getSystemService(Context.ALARM_SERVICE);
+        if (alarm == null) {
+            return;
+        }
+
+        for (int indice = 0; indice < quantidade; indice++) {
+            int total = (minutosIniciais + indice * intervalo * 60) % 1440;
+            String horario = String.format(
+                    java.util.Locale.getDefault(), "%02d:%02d", total / 60, total % 60
+            );
+            int requestCode = (medicamento.getId() + "|" + horario).hashCode();
+
+            Intent intent = new Intent(context, LembreteReceiver.class);
+            PendingIntent pending = PendingIntent.getBroadcast(
+                    context,
+                    requestCode,
+                    intent,
+                    PendingIntent.FLAG_NO_CREATE | PendingIntent.FLAG_IMMUTABLE
+            );
+
+            if (pending != null) {
+                alarm.cancel(pending);
+                pending.cancel();
             }
         }
     }
