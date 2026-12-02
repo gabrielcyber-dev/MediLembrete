@@ -132,7 +132,7 @@ public class LembreteReceiver extends BroadcastReceiver {
 
         AppDatabase.executor.execute(() -> AppDatabase.getInstance(context)
                 .registroDoseDao()
-                .marcarDoseDoAlarmeComoTomada(
+                .registrarDoseComoTomada(
                         medicamentoId, instante, System.currentTimeMillis()
                 ));
     }
