@@ -172,10 +172,17 @@ public class LembreteReceiver extends BroadcastReceiver {
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
                 && alarmManager.canScheduleExactAlarms()) {
-            alarmManager.setExactAndAllowWhileIdle(
-                    AlarmManager.RTC_WAKEUP, novoInstante, pendente
-            );
-        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            try {
+                alarmManager.setExactAndAllowWhileIdle(
+                        AlarmManager.RTC_WAKEUP, novoInstante, pendente
+                );
+                return;
+            } catch (SecurityException permissaoRevogada) {
+                // A permissão pode mudar entre a consulta e o agendamento.
+            }
+        }
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
             // Alternativa do sistema: pode sofrer pequenos atrasos de economia de bateria.
             alarmManager.setAndAllowWhileIdle(
                     AlarmManager.RTC_WAKEUP, novoInstante, pendente
