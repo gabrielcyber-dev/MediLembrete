@@ -33,7 +33,7 @@ public final class NotificacaoUtils {
         // A vibração repetitiva é iniciada pelo app para continuar até uma ação do usuário.
         canal.enableVibration(false);
 
-        Uri somAlarme = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM);
+        Uri somAlarme = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION);
         AudioAttributes atributosSom = new AudioAttributes.Builder()
                 .setUsage(AudioAttributes.USAGE_ALARM)
                 .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
