@@ -37,6 +37,7 @@ final class AgendadorNotificacaoProxima {
             novo.putExtra("nome", medicamento.getNome());
             novo.putExtra("dosagem", medicamento.getDosagem() == null ? "" : medicamento.getDosagem());
             novo.putExtra("horario", horario);
+            novo.putExtra("instante", proximo.getTimeInMillis());
             int requestCode = (id + "|" + horario).hashCode();
             android.app.PendingIntent pi = android.app.PendingIntent.getBroadcast(context,
                     requestCode, novo, android.app.PendingIntent.FLAG_UPDATE_CURRENT |
