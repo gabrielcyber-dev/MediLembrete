@@ -15,6 +15,7 @@ import android.widget.TextView;
 import androidx.appcompat.app.AppCompatActivity;
 
 import com.example.medilembrete.data.AppDatabase;
+import com.example.medilembrete.data.RegistroDoseRepository;
 import com.example.medilembrete.data.entity.Medicamento;
 import com.example.medilembrete.data.entity.StatusDose;
 
@@ -82,6 +83,15 @@ public class MainActivity extends AppCompatActivity {
         atualizarCabecalho(txtSaudacao, txtDataAtual);
 
         AppDatabase db = AppDatabase.getInstance(this);
+
+        // Garante os registros de hoje e atualiza doses cujo horário já passou.
+        RegistroDoseRepository dosesRepository = new RegistroDoseRepository(db);
+        long agora = System.currentTimeMillis();
+        dosesRepository.gerarDosesDoDia(agora, quantidadeGerada ->
+                dosesRepository.marcarAtrasadasComoPerdidas(
+                        System.currentTimeMillis(), null
+                )
+        );
 
         // LiveData atualiza a tela automaticamente quando o banco muda.
         db.medicamentoDao().listarTodos().observe(this, this::mostrarMedicamentos);
