@@ -12,7 +12,7 @@ import android.os.Build;
 public final class NotificacaoUtils {
 
     // Um ID novo permite aplicar as configurações atualizadas sem herdar o canal anterior.
-    public static final String CHANNEL_ID = "medicamentos_popup_v3";
+    public static final String CHANNEL_ID = "medicamentos_popup_v4";
 
     private NotificacaoUtils() {
         // Classe utilitária: não deve ser instanciada.
@@ -30,10 +30,15 @@ public final class NotificacaoUtils {
         );
         canal.setDescription("Avisos importantes dos horários de medicamentos");
 
-        // A vibração repetitiva é iniciada pelo app para continuar até uma ação do usuário.
-        canal.enableVibration(false);
+        // O canal permite vibração; o receptor mantém o padrão repetitivo até uma ação.
+        canal.enableVibration(true);
+        canal.setVibrationPattern(new long[]{0, 900, 450, 900, 450});
 
-        Uri somAlarme = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION);
+        // Prioriza o toque configurado como alarme no aparelho.
+        Uri somAlarme = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM);
+        if (somAlarme == null) {
+            somAlarme = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION);
+        }
         AudioAttributes atributosSom = new AudioAttributes.Builder()
                 .setUsage(AudioAttributes.USAGE_ALARM)
                 .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
