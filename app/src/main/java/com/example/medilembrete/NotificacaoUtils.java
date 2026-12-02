@@ -8,27 +8,42 @@ import android.media.RingtoneManager;
 import android.net.Uri;
 import android.os.Build;
 
+/** Centraliza a configuração do canal usado pelos avisos de medicamentos. */
 public final class NotificacaoUtils {
-    // ID novo para aplicar as configuracoes de alarme sem herdar o canal antigo.
-    public static final String CHANNEL_ID = "medicamentos_alarme_v2";
-    private NotificacaoUtils() {}
+
+    // Um ID novo permite aplicar as configurações atualizadas sem herdar o canal anterior.
+    public static final String CHANNEL_ID = "medicamentos_popup_v3";
+
+    private NotificacaoUtils() {
+        // Classe utilitária: não deve ser instanciada.
+    }
 
     public static void criarCanal(Context context) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            NotificationChannel canal = new NotificationChannel(
-                    CHANNEL_ID, "Alarmes de medicamentos",
-                    NotificationManager.IMPORTANCE_HIGH);
-            canal.setDescription("Alarmes sonoros e vibratorios dos horarios de medicamentos");
-            canal.enableVibration(true);
-            canal.setVibrationPattern(new long[]{0, 900, 450, 900, 450});
-            Uri som = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM);
-            AudioAttributes atributos = new AudioAttributes.Builder()
-                    .setUsage(AudioAttributes.USAGE_ALARM)
-                    .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-                    .build();
-            canal.setSound(som, atributos);
-            NotificationManager manager = context.getSystemService(NotificationManager.class);
-            if (manager != null) manager.createNotificationChannel(canal);
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
+            return;
+        }
+
+        NotificationChannel canal = new NotificationChannel(
+                CHANNEL_ID,
+                "Lembretes de medicamentos",
+                NotificationManager.IMPORTANCE_HIGH
+        );
+        canal.setDescription("Avisos importantes dos horários de medicamentos");
+
+        // A vibração repetitiva é iniciada pelo app para continuar até uma ação do usuário.
+        canal.enableVibration(false);
+
+        Uri somAlarme = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM);
+        AudioAttributes atributosSom = new AudioAttributes.Builder()
+                .setUsage(AudioAttributes.USAGE_ALARM)
+                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                .build();
+        canal.setSound(somAlarme, atributosSom);
+
+        NotificationManager gerenciador =
+                context.getSystemService(NotificationManager.class);
+        if (gerenciador != null) {
+            gerenciador.createNotificationChannel(canal);
         }
     }
 }
