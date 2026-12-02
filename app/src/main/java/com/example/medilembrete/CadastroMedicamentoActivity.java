@@ -58,6 +58,7 @@ public class CadastroMedicamentoActivity extends AppCompatActivity {
 
     private long medicamentoId = ID_INVALIDO;
     private long dataInicioOriginal;
+    private Medicamento medicamentoOriginal;
     private String horarioInicial = "08:00";
 
     @Override
@@ -157,6 +158,7 @@ public class CadastroMedicamentoActivity extends AppCompatActivity {
     }
 
     private void preencherFormulario(Medicamento medicamento) {
+        medicamentoOriginal = medicamento;
 
         etNome.setText(medicamento.getNome());
         etDosagem.setText(medicamento.getDosagem());
@@ -408,6 +410,8 @@ public class CadastroMedicamentoActivity extends AppCompatActivity {
             });
 
             if (estaEditando()) {
+                // Cancela os PendingIntents que usam os horários antigos antes de gravar os novos.
+                AgendadorNotificacoes.cancelar(this, medicamentoOriginal);
                 repository.atualizar(medicamento, horarios, callback);
             } else {
                 repository.cadastrar(medicamento, horarios, callback);
