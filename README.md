@@ -1,169 +1,151 @@
-# MediLembrete
+# MedLembrete
 
-Aplicativo Android desenvolvido como projeto acadêmico com o objetivo de auxiliar usuários no controle e acompanhamento de medicamentos por meio de lembretes.
+Aplicativo Android para organização de medicamentos e lembretes de horários. O projeto foi desenvolvido no contexto de um trabalho acadêmico e também é documentado como projeto de portfólio.
 
-## Status do projeto
+O MedLembrete busca ajudar pessoas que precisam manter uma rotina de medicamentos, com atenção especial à clareza das informações, à acessibilidade e à facilidade de uso por pessoas idosas.
 
-Em desenvolvimento.
+> **Importante:** o aplicativo é uma ferramenta de organização e lembrete. Ele não prescreve medicamentos, não calcula doses e não substitui a orientação de profissionais de saúde.
 
-Atualmente, o projeto possui:
+## Objetivo
 
-* Tela inicial do aplicativo;
-* Navegação entre a tela inicial e a tela de cadastro;
-* Tela de cadastro de medicamento;
-* Modelo `Medicamento`;
-* Seleção de intervalo entre doses;
-* Definição de duração do tratamento;
-* Opção de duração indefinida;
-* Estrutura inicial preparada para persistência dos dados.
+Facilitar o registro de medicamentos, a visualização dos horários e o acompanhamento das doses programadas em um único aplicativo.
+
+## Funcionalidades
+
+- Cadastro de medicamentos com nome, dosagem, forma farmacêutica e observações.
+- Identificação visual por cor.
+- Configuração de horário inicial, frequência e duração do tratamento.
+- Prévia dos horários calculados a partir da frequência selecionada.
+- Suporte a formas como comprimido, cápsula, líquido, loção, spray e injeção.
+- Lista de medicamentos e tela de detalhes.
+- Edição e exclusão de medicamentos.
+- Persistência local dos dados com Room e SQLite.
+- Registro do histórico de doses.
+- Lembretes de alta prioridade com ações para marcar como tomado ou adiar por cinco minutos.
+- Reagendamento de lembretes após a reinicialização do aparelho.
+
+A aparência do aviso flutuante depende da versão do Android, do fabricante e das configurações de notificações do dispositivo. O usuário precisa conceder as permissões solicitadas pelo sistema para receber os avisos e permitir horários exatos quando essa opção estiver disponível.
 
 ## Tecnologias
 
-* Java
-* XML
-* Android SDK
-* Gradle
-* Git
-* GitHub
+| Tecnologia | Utilização |
+| --- | --- |
+| Java | Lógica e regras da aplicação |
+| XML | Construção das interfaces Android |
+| Android SDK | Recursos nativos, notificações e alarmes |
+| Room | Camada de persistência local |
+| SQLite | Banco de dados local |
+| LiveData | Observação de alterações nos dados |
+| Gradle | Configuração e compilação |
+| Git e GitHub | Versionamento e colaboração |
 
-## Estrutura principal
+## Arquitetura e organização
 
-```text
-MediLembrete/
-├── app/
-│   └── src/
-│       └── main/
-│           ├── java/
-│           │   └── com/example/medilembrete/
-│           │       ├── MainActivity.java
-│           │       ├── NovoMedicamentoActivity.java
-│           │       └── model/
-│           │           └── Medicamento.java
-│           │
-│           └── res/
-│               ├── layout/
-│               │   ├── activity_main.xml
-│               │   └── activity_novo_medicamento.xml
-│               └── drawable/
-│
-├── gradle/
-├── build.gradle
-├── settings.gradle
-├── gradlew
-├── gradlew.bat
-└── README.md
-```
-
-## Funcionamento atual
-
-A aplicação inicia pela `MainActivity`.
-
-Na tela inicial, o usuário pode selecionar a opção de adicionar um medicamento. A aplicação então utiliza um `Intent` para abrir a `NovoMedicamentoActivity`.
-
-Na tela de cadastro, são coletadas informações como:
-
-* Nome do medicamento;
-* Dosagem;
-* Quantidade;
-* Horário inicial;
-* Intervalo entre doses;
-* Duração do tratamento;
-* Duração indefinida.
-
-Os dados são utilizados para criar um objeto da classe `Medicamento`.
-
-## Modelo de dados
-
-A classe `Medicamento` representa uma entidade do domínio da aplicação.
-
-Atualmente, possui os seguintes atributos:
-
-| Atributo            | Tipo      | Descrição                                          |
-| ------------------- | --------- | -------------------------------------------------- |
-| `id`                | `int`     | Identificador do medicamento                       |
-| `nome`              | `String`  | Nome do medicamento                                |
-| `dosagem`           | `String`  | Dosagem informada                                  |
-| `quantidade`        | `String`  | Quantidade do medicamento                          |
-| `horarioInicial`    | `String`  | Horário inicial do tratamento                      |
-| `intervaloHoras`    | `int`     | Intervalo entre as doses                           |
-| `duracaoDias`       | `int`     | Duração do tratamento                              |
-| `duracaoIndefinida` | `boolean` | Indica se o tratamento não possui duração definida |
-
-## Fluxo atual
+O código está organizado por responsabilidade:
 
 ```text
-MainActivity
-     │
-     │ usuário seleciona
-     │ "Adicionar remédio"
-     ▼
-NovoMedicamentoActivity
-     │
-     │ usuário informa os dados
-     ▼
-Medicamento
-     │
-     │ objeto criado
-     ▼
-Próxima etapa:
-Persistência dos dados
+app/src/main/
+├── AndroidManifest.xml
+├── java/com/example/medilembrete/
+│   ├── MainActivity.java
+│   ├── CadastroMedicamentoActivity.java
+│   ├── DetalheMedicamentoActivity.java
+│   ├── MeusMedicamentosActivity.java
+│   ├── HistoricoActivity.java
+│   ├── AlarmeActivity.java
+│   ├── LembreteReceiver.java
+│   ├── AgendadorNotificacoes.java
+│   ├── AgendadorNotificacaoProxima.java
+│   ├── NotificacaoUtils.java
+│   ├── BootReceiver.java
+│   ├── InsetsUtils.java
+│   └── data/
+│       ├── AppDatabase.java
+│       ├── Converters.java
+│       ├── GeradorDeDoses.java
+│       ├── MedicamentoRepository.java
+│       ├── MedicamentoValidator.java
+│       ├── RegistroDoseRepository.java
+│       ├── dao/
+│       └── entity/
+└── res/
+    ├── drawable/
+    ├── layout/
+    └── values/
 ```
 
-## Próximas etapas
+### Camadas principais
 
-O desenvolvimento seguirá aproximadamente esta ordem:
+- **Interface:** Activities e layouts XML apresentam os dados e recebem as ações da pessoa usuária.
+- **Repositórios:** concentram operações que envolvem mais de um DAO e transações.
+- **DAOs:** definem as consultas e operações de persistência do Room.
+- **Entidades:** representam as tabelas de medicamentos, horários e registros de doses.
+- **Agendamento:** classes responsáveis por programar os lembretes e reagendá-los quando necessário.
 
-1. Finalizar a interface de cadastro;
-2. Validar os dados informados pelo usuário;
-3. Implementar persistência dos medicamentos;
-4. Implementar DAO e acesso ao banco de dados;
-5. Exibir medicamentos cadastrados na tela inicial;
-6. Implementar edição e exclusão de medicamentos;
-7. Implementar sistema de lembretes/notificações;
-8. Integrar completamente interface, modelo e banco de dados;
-9. Realizar testes e correções;
-10. Refinar a interface e preparar a versão final.
+## Banco de dados
 
-## Organização do Git
+O banco local é gerenciado pelo Room. As principais entidades são:
 
-O projeto utiliza branches para separar o trabalho dos integrantes.
+| Entidade | Responsabilidade |
+| --- | --- |
+| `Medicamento` | Armazena os dados e as configurações do medicamento |
+| `Horario` | Armazena os horários associados a cada medicamento |
+| `RegistroDose` | Registra a dose programada, seu status e quando foi confirmada |
 
-Branches atuais:
+O relacionamento entre horários/registros e medicamentos utiliza chave estrangeira. A exclusão de um medicamento remove os registros dependentes por meio de exclusão em cascata.
 
-* `master` — branch principal do projeto;
-* `gabriel` — desenvolvimento relacionado ao trabalho do Gabriel;
-* `guilherme` — branch destinada ao trabalho do Guilherme;
-* `nickolas` — branch destinada ao trabalho do Nickolas.
+Mais detalhes sobre a modelagem estão em [docs/MODELAGEM.md](docs/MODELAGEM.md).
 
-As alterações devem ser desenvolvidas em branches próprias e posteriormente integradas à `master` por meio de Pull Requests quando apropriado.
+## Como executar
 
-## Padrão de commits
+1. Instale o Android Studio.
+2. Clone o repositório:
 
-Os commits devem utilizar mensagens curtas e objetivas, preferencialmente seguindo o padrão:
+   ```bash
+   git clone https://github.com/gabrielcyber-dev/MediLembrete.git
+   ```
 
-```text
-tipo: descrição da alteração
-```
+3. Abra a pasta do projeto no Android Studio.
+4. Aguarde a sincronização do Gradle.
+5. Conecte um dispositivo Android ou inicie um emulador.
+6. Execute a configuração `app`.
 
-Exemplos:
+O projeto utiliza `minSdk 23` e foi configurado para compilar com `compileSdk 35`. O comportamento de notificações e alarmes deve ser validado no dispositivo de destino, pois permissões e restrições variam conforme a versão do Android e o fabricante.
 
-```text
-feat: adiciona tela de cadastro de medicamento
-fix: corrige navegação entre atividades
-refactor: reorganiza modelo de medicamento
-docs: atualiza documentação do projeto
-style: ajusta layout da tela inicial
-build: adiciona Gradle Wrapper
-```
+## Permissões e lembretes
 
-O objetivo é permitir que qualquer integrante consiga compreender o histórico do desenvolvimento sem precisar abrir cada alteração individualmente.
+O aplicativo utiliza permissões Android para:
 
-## Equipe
+- Exibir notificações.
+- Vibrar durante o lembrete.
+- Reagendar lembretes após a reinicialização.
+- Solicitar alarmes com horário exato, quando permitido pelo Android.
 
-Projeto acadêmico desenvolvido em equipe.
+Para que os lembretes funcionem como esperado, mantenha as notificações habilitadas e conceda a autorização de alarmes exatos nas configurações do aparelho, caso o sistema solicite.
 
-Cada integrante trabalha em sua respectiva branch e as alterações são posteriormente integradas ao projeto principal.
+## Diretrizes de código
+
+O projeto adota as seguintes convenções:
+
+- Java com indentação de 4 espaços e nomes em `camelCase` para métodos e variáveis.
+- Classes e interfaces em `PascalCase`.
+- Constantes em `UPPER_SNAKE_CASE`.
+- XML indentado em 4 espaços, com atributos organizados e IDs descritivos.
+- Métodos curtos, com uma responsabilidade principal.
+- Comentários para explicar regras de negócio, decisões técnicas e comportamentos que não sejam óbvios.
+- Mensagens de commit no formato `tipo: descrição`, por exemplo `fix: corrige edição de medicamento`.
+
+## Contexto do projeto
+
+Projeto acadêmico de desenvolvimento Android, documentado para fins de estudo e portfólio.
+
+## Próximas melhorias
+
+- Ampliar testes automatizados dos fluxos de cadastro, edição, exclusão e agendamento.
+- Validar notificações em diferentes fabricantes e versões do Android.
+- Refinar acessibilidade, escalabilidade de fontes e layouts em diferentes tamanhos de tela.
+- Evoluir o acompanhamento do histórico de doses.
 
 ## Licença
 
-Projeto desenvolvido para fins acadêmicos.
+Projeto desenvolvido para fins acadêmicos e de portfólio.
