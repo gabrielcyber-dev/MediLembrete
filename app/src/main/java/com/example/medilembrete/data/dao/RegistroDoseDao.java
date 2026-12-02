@@ -69,6 +69,12 @@ public interface RegistroDoseDao {
             "WHERE id = :registroId AND status != 'TOMADO'")
     int marcarComoTomada(long registroId, long dataHoraRegistro);
 
+    /** Marca como tomada a dose correspondente ao medicamento e ao instante do alarme. */
+    @Query("UPDATE registros_dose SET status = 'TOMADO', data_hora_registro = :registradoEm " +
+            "WHERE medicamento_id = :medicamentoId AND data_hora_programada = :instante " +
+            "AND status != 'TOMADO'")
+    int marcarDoseDoAlarmeComoTomada(long medicamentoId, long instante, long registradoEm);
+
     /** Atualiza em lote as doses pendentes cujo horário programado já passou. */
     @Query("UPDATE registros_dose SET status = 'PERDIDO' " +
             "WHERE status = 'PENDENTE' AND data_hora_programada < :limite")
