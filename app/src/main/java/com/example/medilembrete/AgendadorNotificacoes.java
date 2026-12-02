@@ -5,6 +5,7 @@ import android.app.PendingIntent;
 import android.content.Context;
 import android.content.Intent;
 import android.os.Build;
+import android.util.Log;
 
 import com.example.medilembrete.data.AppDatabase;
 import com.example.medilembrete.data.entity.Horario;
@@ -12,73 +13,154 @@ import com.example.medilembrete.data.entity.Medicamento;
 
 import java.util.Calendar;
 import java.util.List;
+import java.util.Locale;
 
+/**
+ * Responsável por criar e cancelar os alarmes do Android para cada horário
+ * cadastrado. As consultas ao Room acontecem em uma thread de trabalho.
+ */
 public final class AgendadorNotificacoes {
-    private AgendadorNotificacoes() {}
 
+    private static final String TAG = "AgendadorNotificacoes";
+
+    private AgendadorNotificacoes() {
+        // Classe utilitária: não deve ser instanciada.
+    }
+
+    /**
+     * Recria o próximo alarme de cada horário de medicamento ativo.
+     * É chamado ao abrir o app, após salvar alterações e após reiniciar o aparelho.
+     */
     public static void reagendarTodos(Context context) {
+        Context contextoSeguro = context.getApplicationContext();
+
         AppDatabase.executor.execute(() -> {
-            AppDatabase db = AppDatabase.getInstance(context);
+            AppDatabase database = AppDatabase.getInstance(contextoSeguro);
             Calendar agora = Calendar.getInstance();
-            long inicio = inicioDia(agora);
-            Calendar fimCal = (Calendar) agora.clone();
-            fimCal.add(Calendar.DAY_OF_MONTH, 2);
-            List<Medicamento> medicamentos =
-                    db.medicamentoDao().listarAtivosNoPeriodoSync(inicio, fimCal.getTimeInMillis());
+
+            long inicioPeriodo = inicioDoDia(agora);
+            Calendar fimPeriodo = (Calendar) agora.clone();
+            fimPeriodo.add(Calendar.DAY_OF_MONTH, 2);
+
+            List<Medicamento> medicamentos = database.medicamentoDao()
+                    .listarAtivosNoPeriodoSync(
+                            inicioPeriodo,
+                            fimPeriodo.getTimeInMillis()
+                    );
 
             for (Medicamento medicamento : medicamentos) {
-                List<Horario> horarios =
-                        db.horarioDao().listarPorMedicamentoSync(medicamento.getId());
+                List<Horario> horarios = database.horarioDao()
+                        .listarPorMedicamentoSync(medicamento.getId());
+
                 for (Horario horario : horarios) {
-                    try {
-                        String[] partes = horario.getHorario().split(":");
-                        Calendar proximo = (Calendar) agora.clone();
-                        proximo.set(Calendar.HOUR_OF_DAY, Integer.parseInt(partes[0]));
-                        proximo.set(Calendar.MINUTE, Integer.parseInt(partes[1]));
-                        proximo.set(Calendar.SECOND, 0);
-                        proximo.set(Calendar.MILLISECOND, 0);
-                        if (proximo.getTimeInMillis() <= System.currentTimeMillis()) {
-                            proximo.add(Calendar.DAY_OF_MONTH, 1);
-                        }
-                        if (medicamento.getDataFim() != null &&
-                                proximo.getTimeInMillis() > medicamento.getDataFim()) continue;
-                        agendar(context, medicamento, horario.getHorario(), proximo.getTimeInMillis());
-                    } catch (Exception ignorado) { }
+                    agendarProximaOcorrencia(
+                            contextoSeguro, medicamento, horario.getHorario(), agora
+                    );
                 }
             }
         });
     }
 
-    static void agendar(Context context, Medicamento medicamento, String horario, long instante) {
+    private static void agendarProximaOcorrencia(
+            Context context,
+            Medicamento medicamento,
+            String horario,
+            Calendar agora
+    ) {
+        try {
+            String[] partes = horario.split(":");
+            Calendar proximo = (Calendar) agora.clone();
+
+            proximo.set(Calendar.HOUR_OF_DAY, Integer.parseInt(partes[0]));
+            proximo.set(Calendar.MINUTE, Integer.parseInt(partes[1]));
+            proximo.set(Calendar.SECOND, 0);
+            proximo.set(Calendar.MILLISECOND, 0);
+
+            if (proximo.getTimeInMillis() <= System.currentTimeMillis()) {
+                proximo.add(Calendar.DAY_OF_MONTH, 1);
+            }
+
+            Long dataFim = medicamento.getDataFim();
+            if (dataFim != null && proximo.getTimeInMillis() > dataFim) {
+                return;
+            }
+
+            agendar(context, medicamento, horario, proximo.getTimeInMillis());
+        } catch (NumberFormatException erro) {
+            Log.w(TAG, "Horário inválido ignorado: " + horario, erro);
+        } catch (IndexOutOfBoundsException erro) {
+            Log.w(TAG, "Formato de horário inválido: " + horario, erro);
+        }
+    }
+
+    static void agendar(
+            Context context,
+            Medicamento medicamento,
+            String horario,
+            long instante
+    ) {
         Intent intent = new Intent(context, LembreteReceiver.class);
         intent.putExtra("medicamento_id", medicamento.getId());
         intent.putExtra("nome", medicamento.getNome());
-        intent.putExtra("dosagem", medicamento.getDosagem() == null ? "" : medicamento.getDosagem());
+        intent.putExtra("dosagem", valorOuVazio(medicamento.getDosagem()));
         intent.putExtra("forma", medicamento.getForma());
         intent.putExtra("quantidade", String.valueOf(medicamento.getQuantidadePorDose()));
-        intent.putExtra("observacoes", medicamento.getObservacoes() == null ? "" : medicamento.getObservacoes());
+        intent.putExtra("observacoes", valorOuVazio(medicamento.getObservacoes()));
         intent.putExtra("horario", horario);
         intent.putExtra("instante", instante);
-        int requestCode = (medicamento.getId() + "|" + horario).hashCode();
-        PendingIntent pending = PendingIntent.getBroadcast(context, requestCode, intent,
-                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
-        AlarmManager alarm = (AlarmManager) context.getSystemService(Context.ALARM_SERVICE);
-        if (alarm != null) {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && alarm.canScheduleExactAlarms()) {
-                    alarm.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, instante, pending);
-                } else {
-                    alarm.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, instante, pending);
-                }
-            } else {
-                alarm.set(AlarmManager.RTC_WAKEUP, instante, pending);
+
+        int requestCode = gerarRequestCode(medicamento.getId(), horario);
+        PendingIntent pendingIntent = PendingIntent.getBroadcast(
+                context,
+                requestCode,
+                intent,
+                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
+        );
+
+        AlarmManager alarmManager =
+                (AlarmManager) context.getSystemService(Context.ALARM_SERVICE);
+
+        if (alarmManager == null) {
+            Log.w(TAG, "AlarmManager indisponível; lembrete não agendado.");
+            return;
+        }
+
+        agendarNoSistema(alarmManager, instante, pendingIntent);
+    }
+
+    /**
+     * Usa alarme exato quando o usuário autorizou. Se a autorização não existir
+     * ou for revogada durante a operação, utiliza a alternativa menos precisa.
+     */
+    private static void agendarNoSistema(
+            AlarmManager alarmManager,
+            long instante,
+            PendingIntent pendingIntent
+    ) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+                && alarmManager.canScheduleExactAlarms()) {
+            try {
+                alarmManager.setExactAndAllowWhileIdle(
+                        AlarmManager.RTC_WAKEUP, instante, pendingIntent
+                );
+                return;
+            } catch (SecurityException erro) {
+                Log.w(TAG, "Permissão de alarme exato indisponível; usando alternativa.", erro);
             }
+        }
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            alarmManager.setAndAllowWhileIdle(
+                    AlarmManager.RTC_WAKEUP, instante, pendingIntent
+            );
+        } else {
+            alarmManager.set(AlarmManager.RTC_WAKEUP, instante, pendingIntent);
         }
     }
 
     /**
-     * Cancela os alarmes antigos de um medicamento antes de editar ou excluir.
-     * Os PendingIntents são identificados pelo ID do medicamento e pelo horário.
+     * Cancela os horários anteriores de um medicamento antes de editar ou excluir.
+     * A identidade do PendingIntent é composta pelo ID do medicamento e pelo horário.
      */
     public static void cancelar(Context context, Medicamento medicamento) {
         if (medicamento == null) {
@@ -93,41 +175,53 @@ public final class AgendadorNotificacoes {
         String[] partes = medicamento.getHorarioInicial().split(":");
         int minutosIniciais = Integer.parseInt(partes[0]) * 60
                 + Integer.parseInt(partes[1]);
-        int quantidade = 24 / intervalo;
+        int quantidadeHorarios = 24 / intervalo;
 
-        AlarmManager alarm = (AlarmManager) context.getSystemService(Context.ALARM_SERVICE);
-        if (alarm == null) {
+        AlarmManager alarmManager =
+                (AlarmManager) context.getSystemService(Context.ALARM_SERVICE);
+
+        if (alarmManager == null) {
             return;
         }
 
-        for (int indice = 0; indice < quantidade; indice++) {
-            int total = (minutosIniciais + indice * intervalo * 60) % 1440;
+        for (int indice = 0; indice < quantidadeHorarios; indice++) {
+            int totalMinutos = (minutosIniciais + indice * intervalo * 60) % 1440;
             String horario = String.format(
-                    java.util.Locale.getDefault(), "%02d:%02d", total / 60, total % 60
+                    Locale.getDefault(),
+                    "%02d:%02d",
+                    totalMinutos / 60,
+                    totalMinutos % 60
             );
-            int requestCode = (medicamento.getId() + "|" + horario).hashCode();
 
             Intent intent = new Intent(context, LembreteReceiver.class);
-            PendingIntent pending = PendingIntent.getBroadcast(
+            PendingIntent pendingIntent = PendingIntent.getBroadcast(
                     context,
-                    requestCode,
+                    gerarRequestCode(medicamento.getId(), horario),
                     intent,
                     PendingIntent.FLAG_NO_CREATE | PendingIntent.FLAG_IMMUTABLE
             );
 
-            if (pending != null) {
-                alarm.cancel(pending);
-                pending.cancel();
+            if (pendingIntent != null) {
+                alarmManager.cancel(pendingIntent);
+                pendingIntent.cancel();
             }
         }
     }
 
-    private static long inicioDia(Calendar c) {
-        Calendar dia = (Calendar) c.clone();
-        dia.set(Calendar.HOUR_OF_DAY, 0);
-        dia.set(Calendar.MINUTE, 0);
-        dia.set(Calendar.SECOND, 0);
-        dia.set(Calendar.MILLISECOND, 0);
-        return dia.getTimeInMillis();
+    private static int gerarRequestCode(long medicamentoId, String horario) {
+        return (medicamentoId + "|" + horario).hashCode();
+    }
+
+    private static long inicioDoDia(Calendar calendario) {
+        Calendar inicio = (Calendar) calendario.clone();
+        inicio.set(Calendar.HOUR_OF_DAY, 0);
+        inicio.set(Calendar.MINUTE, 0);
+        inicio.set(Calendar.SECOND, 0);
+        inicio.set(Calendar.MILLISECOND, 0);
+        return inicio.getTimeInMillis();
+    }
+
+    private static String valorOuVazio(String valor) {
+        return valor == null ? "" : valor;
     }
 }
