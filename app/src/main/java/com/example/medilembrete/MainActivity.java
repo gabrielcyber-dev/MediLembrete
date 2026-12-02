@@ -1,11 +1,11 @@
 package com.example.medilembrete;
 
-import android.content.Intent;
-import android.graphics.Color;
-import android.os.Bundle;
-import android.os.Build;
 import android.Manifest;
+import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.graphics.Color;
+import android.os.Build;
+import android.os.Bundle;
 import android.view.View;
 import android.widget.Button;
 import android.widget.ImageView;
@@ -44,8 +44,13 @@ public class MainActivity extends AppCompatActivity {
         InsetsUtils.aplicar(this);
 
         NotificacaoUtils.criarCanal(this);
-        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
-            requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 701);
+        if (Build.VERSION.SDK_INT >= 33
+                && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)
+                != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(
+                    new String[]{Manifest.permission.POST_NOTIFICATIONS},
+                    701
+            );
         }
         AgendadorNotificacoes.reagendarTodos(this);
         if (Build.VERSION.SDK_INT >= 31) {
@@ -131,12 +136,14 @@ public class MainActivity extends AppCompatActivity {
                     }
                 });
 
-        findViewById(R.id.menuMedicamentos).setOnClickListener(v -> startActivity(new Intent(this, MeusMedicamentosActivity.class)));
-        findViewById(R.id.menuHistorico).setOnClickListener(v -> startActivity(new Intent(this, HistoricoActivity.class)));
+        findViewById(R.id.menuMedicamentos).setOnClickListener(view ->
+                startActivity(new Intent(this, MeusMedicamentosActivity.class)));
+        findViewById(R.id.menuHistorico).setOnClickListener(view ->
+                startActivity(new Intent(this, HistoricoActivity.class)));
 
         Button btnAdicionar = findViewById(R.id.btnAdicionar);
-        btnAdicionar.setOnClickListener(v -> {
-            Intent intent = new Intent(MainActivity.this, CadastroMedicamentoActivity.class);
+        btnAdicionar.setOnClickListener(view -> {
+            Intent intent = new Intent(this, CadastroMedicamentoActivity.class);
             startActivity(intent);
         });
     }
@@ -180,7 +187,11 @@ public class MainActivity extends AppCompatActivity {
         ImageView icone = new ImageView(this);
         icone.setImageResource(R.drawable.ic_medication);
         int corIcone;
-        try { corIcone = Color.parseColor(medicamento.getCorIdentificacao()); } catch (Exception e) { corIcone = Color.rgb(255, 62, 0); }
+        try {
+            corIcone = Color.parseColor(medicamento.getCorIdentificacao());
+        } catch (IllegalArgumentException erro) {
+            corIcone = Color.rgb(255, 62, 0);
+        }
         icone.setColorFilter(corIcone);
         icone.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
         icone.setPadding(dp(13), dp(13), dp(13), dp(13));
