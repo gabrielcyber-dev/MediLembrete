@@ -97,7 +97,6 @@ public class CadastroMedicamentoActivity extends AppCompatActivity {
         etObservacoes = findViewById(R.id.etObservacoes);
 
         tvHorarioInicial = findViewById(R.id.tvHorarioInicial);
-        tvPreviaHorarios = findViewById(R.id.tvPreviaHorarios);
         tvUnidadeQuantidade = findViewById(R.id.tvUnidadeQuantidade);
         tvTitulo = findViewById(R.id.txtTituloCadastro);
         tvAvisoInjecao = findViewById(R.id.tvAvisoInjecao);
