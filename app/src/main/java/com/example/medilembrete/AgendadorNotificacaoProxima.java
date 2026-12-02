@@ -38,6 +38,7 @@ final class AgendadorNotificacaoProxima {
             novo.putExtra("dosagem", medicamento.getDosagem() == null ? "" : medicamento.getDosagem());
             novo.putExtra("forma", medicamento.getForma());
             novo.putExtra("quantidade", String.valueOf(medicamento.getQuantidadePorDose()));
+            novo.putExtra("observacoes", medicamento.getObservacoes() == null ? "" : medicamento.getObservacoes());
             novo.putExtra("horario", horario);
             novo.putExtra("instante", proximo.getTimeInMillis());
             int requestCode = (id + "|" + horario).hashCode();
