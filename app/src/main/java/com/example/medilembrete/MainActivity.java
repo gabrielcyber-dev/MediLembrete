@@ -47,6 +47,21 @@ public class MainActivity extends AppCompatActivity {
             requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 701);
         }
         AgendadorNotificacoes.reagendarTodos(this);
+        if (Build.VERSION.SDK_INT >= 34) {
+            android.app.NotificationManager nm = getSystemService(android.app.NotificationManager.class);
+            if (nm != null && !nm.canUseFullScreenIntent()) {
+                new androidx.appcompat.app.AlertDialog.Builder(this)
+                        .setTitle("Ativar alarmes em tela cheia")
+                        .setMessage("Para mostrar o despertador sobre a tela bloqueada, permita alarmes em tela cheia nas configurações do Android.")
+                        .setNegativeButton("Agora não", null)
+                        .setPositiveButton("Abrir configurações", (dialog, which) -> {
+                            try {
+                                startActivity(new Intent(android.provider.Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT,
+                                        android.net.Uri.parse("package:" + getPackageName())));
+                            } catch (Exception ignored) { }
+                        }).show();
+            }
+        }
 
         listaMedicamentos = findViewById(R.id.listaMedicamentos);
         txtTotalMedicamentos = findViewById(R.id.txtTotalMedicamentos);
