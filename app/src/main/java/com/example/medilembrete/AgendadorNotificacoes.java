@@ -62,7 +62,11 @@ public final class AgendadorNotificacoes {
         AlarmManager alarm = (AlarmManager) context.getSystemService(Context.ALARM_SERVICE);
         if (alarm != null) {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                alarm.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, instante, pending);
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && alarm.canScheduleExactAlarms()) {
+                    alarm.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, instante, pending);
+                } else {
+                    alarm.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, instante, pending);
+                }
             } else {
                 alarm.set(AlarmManager.RTC_WAKEUP, instante, pending);
             }
