@@ -35,6 +35,33 @@ public interface RegistroDoseDao {
         return jaExiste ? -1 : inserir(registro);
     }
 
+    @Query("SELECT * FROM registros_dose "
+            + "WHERE medicamento_id = :medicamentoId "
+            + "AND data_hora_programada = :instante LIMIT 1")
+    RegistroDose buscarDoseNoInstante(long medicamentoId, long instante);
+
+    /**
+     * Confirma a dose mesmo se ela ainda não tiver sido criada pela geração diária.
+     * A transação evita perder a confirmação por uma disputa entre tarefas em background.
+     */
+    @Transaction
+    default void registrarDoseComoTomada(
+            long medicamentoId,
+            long instante,
+            long registradoEm
+    ) {
+        RegistroDose dose = buscarDoseNoInstante(medicamentoId, instante);
+
+        if (dose == null) {
+            inserir(new RegistroDose(
+                    medicamentoId, instante, registradoEm, StatusDose.TOMADO
+            ));
+            return;
+        }
+
+        marcarDoseDoAlarmeComoTomada(medicamentoId, instante, registradoEm);
+    }
+
     @Query("SELECT EXISTS(SELECT 1 FROM registros_dose "
             + "WHERE medicamento_id = :medicamentoId "
             + "AND data_hora_programada = :instante)")
