@@ -49,7 +49,10 @@ public class DetalheMedicamentoActivity extends AppCompatActivity {
                 .setMessage("Essa ação não poderá ser desfeita.")
                 .setNegativeButton("Cancelar",null)
                 .setPositiveButton("Excluir",(dialog,which)->AppDatabase.executor.execute(()->{
-                    if(medicamentoAtual!=null)db.medicamentoDao().excluir(medicamentoAtual);
+                    if(medicamentoAtual!=null){
+                        AgendadorNotificacoes.cancelar(this, medicamentoAtual);
+                        db.medicamentoDao().excluir(medicamentoAtual);
+                    }
                     runOnUiThread(this::finish);
                 })).show());
     }
@@ -64,6 +67,7 @@ public class DetalheMedicamentoActivity extends AppCompatActivity {
         if("Comprimido".equals(m.getForma()))unidade=m.getQuantidadePorDose()==1?"comprimido":"comprimidos";
         else if("Cápsula".equals(m.getForma()))unidade=m.getQuantidadePorDose()==1?"cápsula":"cápsulas";
         else if("Líquido".equals(m.getForma()))unidade="ml";
+        else if("Injeção".equals(m.getForma()))unidade=m.getQuantidadePorDose()==1?"unidade":"unidades";
         ((TextView)findViewById(R.id.txtDosagemDetalhe)).setText(m.getDosagem()+" — "+m.getQuantidadePorDose()+" "+unidade);
         ((TextView)findViewById(R.id.txtFormaDetalhe)).setText(m.getForma());
         ((TextView)findViewById(R.id.txtFrequenciaDetalhe)).setText(m.getIntervaloHoras()==24?"1 vez ao dia":m.getIntervaloHoras()+" em "+m.getIntervaloHoras()+" horas");
