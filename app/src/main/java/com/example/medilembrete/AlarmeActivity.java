@@ -143,6 +143,7 @@ public class AlarmeActivity extends Activity {
 
     private void executarAcao(String acao) {
         Intent intent = new Intent(this, LembreteReceiver.class);
+        intent.putExtras(getIntent());
         intent.setAction(acao);
         intent.putExtra("medicamento_id", medicamentoId);
         intent.putExtra("instante", instanteProgramado);
