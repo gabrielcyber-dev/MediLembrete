@@ -1,5 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
-
 <LinearLayout
     xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
@@ -7,7 +6,6 @@
     android:orientation="vertical"
     android:padding="14dp"
     android:background="@drawable/bg_card_medicamento">
-
     <!-- Nome -->
     <TextView
         android:id="@+id/txtNomeMedicamento"
@@ -15,16 +13,13 @@
         android:layout_height="wrap_content"
         android:text="Losartana"
         android:textColor="#202124"
-        android:textSize="16sp" />
-
+        android:textSize="16sp"/>
     <!-- Dosagem + quantidade -->
-
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="horizontal"
         android:layout_marginTop="8dp">
-
         <!-- Dosagem -->
         <TextView
             android:id="@+id/txtDosagem"
@@ -33,16 +28,14 @@
             android:text="50 mg"
             android:textColor="#202124"
             android:textSize="14sp"
-            android:textStyle="bold" />
-
+            android:textStyle="bold"/>
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text=" — "
             android:textColor="#202124"
             android:textSize="14sp"
-            android:textStyle="bold" />
-
+            android:textStyle="bold"/>
         <!-- Quantidade -->
         <TextView
             android:id="@+id/txtQuantidade"
@@ -51,17 +44,14 @@
             android:text="1 comprimido"
             android:textColor="#202124"
             android:textSize="14sp"
-            android:textStyle="bold" />
-
+            android:textStyle="bold"/>
     </LinearLayout>
-
     <!-- Horário + intervalo -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="6dp"
         android:orientation="horizontal">
-
         <!-- Horário -->
         <TextView
             android:id="@+id/txtHorario"
@@ -70,8 +60,7 @@
             android:text="08:00"
             android:textColor="#1749FF"
             android:textSize="13sp"
-            android:textStyle="bold" />
-
+            android:textStyle="bold"/>
         <!-- Intervalo -->
         <TextView
             android:id="@+id/txtIntervalo"
@@ -81,10 +70,6 @@
             android:text="1 vez ao dia"
             android:textColor="#1749FF"
             android:textSize="13sp"
-            android:textStyle="bold" />
-
+            android:textStyle="bold"/>
     </LinearLayout>
-
 </LinearLayout>
-
-
