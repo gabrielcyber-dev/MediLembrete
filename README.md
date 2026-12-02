@@ -135,6 +135,10 @@ O projeto adota as seguintes convenções:
 - Comentários para explicar regras de negócio, decisões técnicas e comportamentos que não sejam óbvios.
 - Mensagens de commit no formato `tipo: descrição`, por exemplo `fix: corrige edição de medicamento`.
 
+## Padrão de código
+
+As convenções de formatação e comentários estão documentadas em [docs/GUIA_DE_ESTILO.md](docs/GUIA_DE_ESTILO.md). O repositório também inclui `.editorconfig` para padronizar indentação e finais de linha nos editores compatíveis.
+
 ## Contexto do projeto
 
 Projeto acadêmico de desenvolvimento Android, documentado para fins de estudo e portfólio.
