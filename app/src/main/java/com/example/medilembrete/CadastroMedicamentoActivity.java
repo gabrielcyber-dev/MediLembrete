@@ -47,6 +47,7 @@ public class CadastroMedicamentoActivity extends AppCompatActivity {
     private TextView tvHorarioInicial;
     private TextView tvUnidadeQuantidade;
     private TextView tvTitulo;
+    private TextView tvAvisoInjecao;
     private LinearLayout layoutPreviaHorarios;
     private RadioGroup rgForma;
     private RadioGroup rgFrequencia;
@@ -99,6 +100,7 @@ public class CadastroMedicamentoActivity extends AppCompatActivity {
         tvPreviaHorarios = findViewById(R.id.tvPreviaHorarios);
         tvUnidadeQuantidade = findViewById(R.id.tvUnidadeQuantidade);
         tvTitulo = findViewById(R.id.txtTituloCadastro);
+        tvAvisoInjecao = findViewById(R.id.tvAvisoInjecao);
 
         layoutPreviaHorarios = findViewById(R.id.tvPreviaHorarios);
         rgForma = findViewById(R.id.rgForma);
@@ -269,6 +271,8 @@ public class CadastroMedicamentoActivity extends AppCompatActivity {
             tvUnidadeQuantidade.setText(
                     "Quantidade por dose (" + unidadeSelecionada() + ") *"
             );
+            tvAvisoInjecao.setVisibility("Injeção".equals(formaSelecionada())
+                    ? android.view.View.VISIBLE : android.view.View.GONE);
         }
     }
 
