@@ -211,7 +211,9 @@ public final class AgendadorNotificacoes {
             }
 
             // Remove também um aviso que já esteja visível para este horário.
-            NotificationManagerCompat.from(context).cancel(requestCode);
+            NotificationManagerCompat.from(context).cancel(
+                    gerarRequestCode(medicamento.getId(), horario)
+            );
         }
     }
 
