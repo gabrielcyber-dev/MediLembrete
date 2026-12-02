@@ -227,7 +227,7 @@ public class LembreteReceiver extends BroadcastReceiver {
         }
     }
 
-    private Vibrator obterVibrador(Context context) {
+    private static Vibrator obterVibrador(Context context) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             VibratorManager manager =
                     (VibratorManager) context.getSystemService(Context.VIBRATOR_MANAGER_SERVICE);
