@@ -10,6 +10,7 @@ import androidx.core.view.WindowInsetsCompat;
 public final class InsetsUtils {
     private InsetsUtils() {}
     public static void aplicar(Activity activity) {
+        androidx.core.view.WindowCompat.setDecorFitsSystemWindows(activity.getWindow(), false);
         View raiz = activity.findViewById(android.R.id.content);
         if (raiz == null) return;
         final int esquerda = raiz.getPaddingLeft();
