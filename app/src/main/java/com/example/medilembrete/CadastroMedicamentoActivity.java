@@ -40,6 +40,7 @@ public class CadastroMedicamentoActivity extends AppCompatActivity {
     @Override protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_cadastro_medicamento);
+        InsetsUtils.aplicar(this);
         etNome=findViewById(R.id.etNome); etDosagem=findViewById(R.id.etDosagem);
         etQuantidade=findViewById(R.id.etQuantidade); etDuracaoDias=findViewById(R.id.etDuracaoDias);
         etObservacoes=findViewById(R.id.etObservacoes); rgForma=findViewById(R.id.rgForma);
