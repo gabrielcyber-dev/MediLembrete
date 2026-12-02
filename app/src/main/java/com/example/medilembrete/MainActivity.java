@@ -62,6 +62,21 @@ public class MainActivity extends AppCompatActivity {
                         }).show();
             }
         }
+        if (Build.VERSION.SDK_INT >= 31) {
+            android.app.AlarmManager alarmManager = getSystemService(android.app.AlarmManager.class);
+            if (alarmManager != null && !alarmManager.canScheduleExactAlarms()) {
+                new androidx.appcompat.app.AlertDialog.Builder(this)
+                        .setTitle("Permitir horários precisos")
+                        .setMessage("Sem essa autorização, o Android pode atrasar alguns lembretes. Permita alarmes e lembretes nas configurações para maior precisão.")
+                        .setNegativeButton("Depois", null)
+                        .setPositiveButton("Abrir configurações", (dialog, which) -> {
+                            try {
+                                startActivity(new Intent(android.provider.Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,
+                                        android.net.Uri.parse("package:" + getPackageName())));
+                            } catch (Exception ignored) { }
+                        }).show();
+            }
+        }
 
         listaMedicamentos = findViewById(R.id.listaMedicamentos);
         txtTotalMedicamentos = findViewById(R.id.txtTotalMedicamentos);
