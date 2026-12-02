@@ -54,17 +54,11 @@ public class CadastroMedicamentoActivity extends AppCompatActivity {
     private CheckBox cbContinuo;
     private Button btnSalvar;
 
-    private final AppDatabase database;
     private MedicamentoRepository repository;
 
     private long medicamentoId = ID_INVALIDO;
     private long dataInicioOriginal;
     private String horarioInicial = "08:00";
-    private boolean carregandoDados;
-
-    public CadastroMedicamentoActivity() {
-        database = null;
-    }
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -159,17 +153,10 @@ public class CadastroMedicamentoActivity extends AppCompatActivity {
             preencherFormulario(medicamento);
         });
 
-        db.horarioDao().listarPorMedicamento(medicamentoId).observe(this, horarios -> {
-            if (horarios != null && !horarios.isEmpty()) {
-                horarioInicial = horarios.get(0).getHorario();
-                tvHorarioInicial.setText(horarioInicial);
-                atualizarPreviaHorarios();
-            }
-        });
+
     }
 
     private void preencherFormulario(Medicamento medicamento) {
-        carregandoDados = true;
 
         etNome.setText(medicamento.getNome());
         etDosagem.setText(medicamento.getDosagem());
@@ -189,7 +176,6 @@ public class CadastroMedicamentoActivity extends AppCompatActivity {
         etDuracaoDias.setText(medicamento.getDuracaoDias() == null
                 ? "" : String.valueOf(medicamento.getDuracaoDias()));
 
-        carregandoDados = false;
         atualizarUnidade();
         atualizarPreviaHorarios();
     }
