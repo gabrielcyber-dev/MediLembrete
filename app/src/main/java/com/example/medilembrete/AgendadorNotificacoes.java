@@ -7,6 +7,8 @@ import android.content.Intent;
 import android.os.Build;
 import android.util.Log;
 
+import androidx.core.app.NotificationManagerCompat;
+
 import com.example.medilembrete.data.AppDatabase;
 import com.example.medilembrete.data.entity.Horario;
 import com.example.medilembrete.data.entity.Medicamento;
@@ -184,6 +186,8 @@ public final class AgendadorNotificacoes {
             return;
         }
 
+        LembreteReceiver.pararVibracao(context);
+
         for (int indice = 0; indice < quantidadeHorarios; indice++) {
             int totalMinutos = (minutosIniciais + indice * intervalo * 60) % 1440;
             String horario = String.format(
@@ -205,6 +209,9 @@ public final class AgendadorNotificacoes {
                 alarmManager.cancel(pendingIntent);
                 pendingIntent.cancel();
             }
+
+            // Remove também um aviso que já esteja visível para este horário.
+            NotificationManagerCompat.from(context).cancel(requestCode);
         }
     }
 
