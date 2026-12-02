@@ -62,7 +62,9 @@ public class MainActivity extends AppCompatActivity {
                         }).show();
             }
         }
-        if (Build.VERSION.SDK_INT >= 31) {
+        if (Build.VERSION.SDK_INT >= 31 && (Build.VERSION.SDK_INT < 34 ||
+                (getSystemService(android.app.NotificationManager.class) != null &&
+                 getSystemService(android.app.NotificationManager.class).canUseFullScreenIntent()))) {
             android.app.AlarmManager alarmManager = getSystemService(android.app.AlarmManager.class);
             if (alarmManager != null && !alarmManager.canScheduleExactAlarms()) {
                 new androidx.appcompat.app.AlertDialog.Builder(this)
