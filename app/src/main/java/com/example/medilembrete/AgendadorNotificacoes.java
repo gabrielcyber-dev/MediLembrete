@@ -54,6 +54,8 @@ public final class AgendadorNotificacoes {
         intent.putExtra("medicamento_id", medicamento.getId());
         intent.putExtra("nome", medicamento.getNome());
         intent.putExtra("dosagem", medicamento.getDosagem() == null ? "" : medicamento.getDosagem());
+        intent.putExtra("forma", medicamento.getForma());
+        intent.putExtra("quantidade", String.valueOf(medicamento.getQuantidadePorDose()));
         intent.putExtra("horario", horario);
         intent.putExtra("instante", instante);
         int requestCode = (medicamento.getId() + "|" + horario).hashCode();
