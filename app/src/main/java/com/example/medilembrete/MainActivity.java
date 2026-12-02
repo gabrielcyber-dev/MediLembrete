@@ -148,6 +148,21 @@ public class MainActivity extends AppCompatActivity {
         });
     }
 
+    @Override
+    protected void onResume() {
+        super.onResume();
+
+        // Ao voltar das configurações, refaz os alarmes com a permissão recém-concedida.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            android.app.AlarmManager alarmManager =
+                    getSystemService(android.app.AlarmManager.class);
+
+            if (alarmManager != null && alarmManager.canScheduleExactAlarms()) {
+                AgendadorNotificacoes.reagendarTodos(this);
+            }
+        }
+    }
+
     private void mostrarMedicamentos(List<Medicamento> medicamentos) {
         listaMedicamentos.removeAllViews();
 
