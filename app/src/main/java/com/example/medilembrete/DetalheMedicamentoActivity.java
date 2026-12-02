@@ -19,6 +19,7 @@ public class DetalheMedicamentoActivity extends AppCompatActivity {
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
         setContentView(R.layout.activity_detalhe_medicamento);
+        InsetsUtils.aplicar(this);
         id=getIntent().getLongExtra("medicamento_id",-1);
         db=AppDatabase.getInstance(this);
         findViewById(R.id.btnVoltarDetalhe).setOnClickListener(v->finish());
