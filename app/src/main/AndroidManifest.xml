@@ -1,30 +1,59 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
-    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"  />
-    <uses-permission android:name="android.permission.VIBRATE"  />
-    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
+<manifest
+    xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission
+        android:name="android.permission.POST_NOTIFICATIONS"/>
+    <uses-permission
+        android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
+    <uses-permission
+        android:name="android.permission.VIBRATE"/>
+    <uses-permission
+        android:name="android.permission.SCHEDULE_EXACT_ALARM"/>
     <application
         android:theme="@style/AppTheme"
         android:label="MedLembrete"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher">
-        <receiver android:name=".LembreteReceiver" android:exported="false"/>
-        <receiver android:name=".BootReceiver" android:enabled="true" android:exported="false">
-            <intent-filter><action android:name="android.intent.action.BOOT_COMPLETED"/></intent-filter>
-        </receiver>
-        <activity android:name=".AlarmeActivity" android:exported="false"
-            android:excludeFromRecents="true" android:launchMode="singleTop"
-            android:showWhenLocked="true" android:turnScreenOn="true"/>
-        <activity android:name=".DetalheMedicamentoActivity" android:exported="false"/>
-        <activity android:name=".HistoricoActivity" android:exported="false"/>
-        <activity android:name=".MeusMedicamentosActivity" android:exported="false"/>
-        <activity android:name=".MainActivity" android:exported="true">
+        <receiver
+            android:name=".LembreteReceiver"
+            android:exported="false"/>
+        <receiver
+            android:name=".BootReceiver"
+            android:enabled="true"
+            android:exported="false">
             <intent-filter>
-                <action android:name="android.intent.action.MAIN"/>
-                <category android:name="android.intent.category.LAUNCHER"/>
+                <action
+                    android:name="android.intent.action.BOOT_COMPLETED"/>
+            </intent-filter>
+        </receiver>
+        <activity
+            android:name=".AlarmeActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:launchMode="singleTop"
+            android:showWhenLocked="true"
+            android:turnScreenOn="true"/>
+        <activity
+            android:name=".DetalheMedicamentoActivity"
+            android:exported="false"/>
+        <activity
+            android:name=".HistoricoActivity"
+            android:exported="false"/>
+        <activity
+            android:name=".MeusMedicamentosActivity"
+            android:exported="false"/>
+        <activity
+            android:name=".MainActivity"
+            android:exported="true">
+            <intent-filter>
+                <action
+                    android:name="android.intent.action.MAIN"/>
+                <category
+                    android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
         </activity>
-        <activity android:name=".CadastroMedicamentoActivity" android:exported="false"/>
+        <activity
+            android:name=".CadastroMedicamentoActivity"
+            android:exported="false"/>
     </application>
 </manifest>
