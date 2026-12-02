@@ -14,6 +14,8 @@ import androidx.core.app.NotificationCompat;
 import androidx.core.app.NotificationManagerCompat;
 
 import com.example.medilembrete.data.AppDatabase;
+import com.example.medilembrete.data.entity.RegistroDose;
+import com.example.medilembrete.data.entity.StatusDose;
 
 public class LembreteReceiver extends BroadcastReceiver {
     public static final String ACAO_TOMADO = "com.example.medilembrete.TOMADO";
@@ -42,6 +44,11 @@ public class LembreteReceiver extends BroadcastReceiver {
         }
 
         NotificacaoUtils.criarCanal(context);
+        if (id >= 0) {
+            AppDatabase.executor.execute(() -> AppDatabase.getInstance(context)
+                    .registroDoseDao().inserirSeNaoExistir(
+                            new RegistroDose(id, instante, null, StatusDose.PENDENTE)));
+        }
         String nome = intent.getStringExtra("nome");
         String dosagem = intent.getStringExtra("dosagem");
 
