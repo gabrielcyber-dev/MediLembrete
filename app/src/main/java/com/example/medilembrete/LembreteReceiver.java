@@ -108,7 +108,7 @@ public class LembreteReceiver extends BroadcastReceiver {
                         .setColor(0xFF1A4FBF)
                         .setPriority(NotificationCompat.PRIORITY_MAX)
                         .setCategory(NotificationCompat.CATEGORY_ALARM)
-                        .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+                        .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
                         .setOngoing(true)
                         .setAutoCancel(false)
                         // Sem setFullScreenIntent: o primeiro contato é o heads-up do Android.
@@ -213,7 +213,7 @@ public class LembreteReceiver extends BroadcastReceiver {
         }
     }
 
-    private void pararVibracao(Context context) {
+    static void pararVibracao(Context context) {
         Vibrator vibrator = obterVibrador(context);
         if (vibrator != null) {
             vibrator.cancel();
