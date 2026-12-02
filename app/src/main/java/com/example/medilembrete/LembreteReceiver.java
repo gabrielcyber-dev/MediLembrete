@@ -17,121 +17,225 @@ import com.example.medilembrete.data.AppDatabase;
 import com.example.medilembrete.data.entity.RegistroDose;
 import com.example.medilembrete.data.entity.StatusDose;
 
+/**
+ * Recebe o disparo do AlarmManager e também os botões da notificação.
+ *
+ * A notificação usa o heads-up padrão do Android. Ao tocar nela, o usuário
+ * abre a tela detalhada; o aviso não força a abertura da tela cheia sozinho.
+ */
 public class LembreteReceiver extends BroadcastReceiver {
+
     public static final String ACAO_TOMADO = "com.example.medilembrete.TOMADO";
     public static final String ACAO_ADIAR = "com.example.medilembrete.ADIAR";
-    private static final long[] VIBRACAO = {0, 900, 450, 900, 450};
 
-    @Override public void onReceive(Context context, Intent intent) {
-        long id = intent.getLongExtra("medicamento_id", -1);
+    private static final long[] PADRAO_VIBRACAO = {0, 900, 450, 900, 450};
+    private static final long CINCO_MINUTOS_MS = 5 * 60 * 1000L;
+
+    @Override
+    public void onReceive(Context context, Intent intent) {
+        long medicamentoId = intent.getLongExtra("medicamento_id", -1);
         long instante = intent.getLongExtra("instante", System.currentTimeMillis());
         String horario = intent.getStringExtra("horario");
-        int notificationId = (int)(id * 31 + (horario == null ? 0 : horario.hashCode()));
+        int notificationId = gerarIdNotificacao(medicamentoId, horario);
 
         if (ACAO_TOMADO.equals(intent.getAction())) {
-            pararVibracao(context);
-            NotificationManagerCompat.from(context).cancel(notificationId);
-            if (id >= 0) AppDatabase.executor.execute(() ->
-                    AppDatabase.getInstance(context).registroDoseDao()
-                            .marcarDoseDoAlarmeComoTomada(id, instante, System.currentTimeMillis()));
+            marcarComoTomado(context, medicamentoId, instante);
+            encerrarAlerta(context, notificationId);
             return;
         }
+
         if (ACAO_ADIAR.equals(intent.getAction())) {
-            pararVibracao(context);
-            NotificationManagerCompat.from(context).cancel(notificationId);
+            encerrarAlerta(context, notificationId);
             agendarAdiado(context, intent);
             return;
         }
 
-        NotificacaoUtils.criarCanal(context);
-        if (id >= 0) {
-            AppDatabase.executor.execute(() -> AppDatabase.getInstance(context)
-                    .registroDoseDao().inserirSeNaoExistir(
-                            new RegistroDose(id, instante, null, StatusDose.PENDENTE)));
-        }
-        String nome = intent.getStringExtra("nome");
-        String dosagem = intent.getStringExtra("dosagem");
-
-        Intent tela = new Intent(context, AlarmeActivity.class);
-        tela.putExtras(intent);
-        tela.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP |
-                Intent.FLAG_ACTIVITY_SINGLE_TOP);
-        PendingIntent telaPendente = PendingIntent.getActivity(context, notificationId, tela,
-                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
-
-        PendingIntent tomado = acaoPendente(context, intent, ACAO_TOMADO, notificationId + 1);
-        PendingIntent adiar = acaoPendente(context, intent, ACAO_ADIAR, notificationId + 2);
-        String texto = (dosagem == null || dosagem.trim().isEmpty())
-                ? "Está na hora de tomar seu medicamento" : "Dosagem: " + dosagem;
-
-        NotificationCompat.Builder n = new NotificationCompat.Builder(context, NotificacaoUtils.CHANNEL_ID)
-                .setSmallIcon(R.drawable.ic_medication)
-                .setContentTitle("Hora do medicamento: " + (nome == null ? "MedLembrete" : nome))
-                .setContentText(texto)
-                .setStyle(new NotificationCompat.BigTextStyle().bigText(texto + " • Horário: " + horario))
-                .setPriority(NotificationCompat.PRIORITY_MAX)
-                .setCategory(NotificationCompat.CATEGORY_ALARM)
-                .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
-                .setOngoing(true)
-                .setAutoCancel(false)
-                .setFullScreenIntent(telaPendente, true)
-                .setContentIntent(telaPendente)
-                .addAction(R.drawable.ic_medication, "Tomado", tomado)
-                .addAction(R.drawable.ic_clock, "Adiar 5 min", adiar);
-
-        try {
-            NotificationManagerCompat.from(context).notify(notificationId, n.build());
-            iniciarVibracao(context);
-        } catch (SecurityException permissaoNegada) { }
+        exibirLembrete(context, intent, notificationId);
+        // O próximo horário diário é independente do adiamento de cinco minutos.
         AgendadorNotificacaoProxima.reagendar(context, intent);
     }
 
-    private static PendingIntent acaoPendente(Context c, Intent original, String action, int request) {
-        Intent i = new Intent(c, LembreteReceiver.class);
-        i.setAction(action);
-        i.putExtras(original);
-        return PendingIntent.getBroadcast(c, request, i,
-                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
-    }
+    private void exibirLembrete(Context context, Intent origem, int notificationId) {
+        NotificacaoUtils.criarCanal(context);
 
-    private static void agendarAdiado(Context c, Intent original) {
-        Intent i = new Intent(c, LembreteReceiver.class);
-        i.putExtras(original);
-        i.setAction(null);
-        long novoInstante = System.currentTimeMillis() + 5 * 60 * 1000L;
-        i.putExtra("instante", novoInstante);
-        int request = (int)(original.getLongExtra("medicamento_id", -1) * 31 +
-                String.valueOf(original.getStringExtra("horario")).hashCode());
-        PendingIntent pi = PendingIntent.getBroadcast(c, request, i,
-                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
-        AlarmManager am = (AlarmManager)c.getSystemService(Context.ALARM_SERVICE);
-        if (am != null) {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M)
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && am.canScheduleExactAlarms())
-                    am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, novoInstante, pi);
-                else am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, novoInstante, pi);
-            else am.set(AlarmManager.RTC_WAKEUP, novoInstante, pi);
+        long medicamentoId = origem.getLongExtra("medicamento_id", -1);
+        long instante = origem.getLongExtra("instante", System.currentTimeMillis());
+
+        // Garante que a dose exista no histórico mesmo se a geração diária ainda não ocorreu.
+        if (medicamentoId >= 0) {
+            AppDatabase.executor.execute(() -> AppDatabase.getInstance(context)
+                    .registroDoseDao().inserirSeNaoExistir(
+                            new RegistroDose(medicamentoId, instante, null, StatusDose.PENDENTE)));
+        }
+
+        String nome = valorOuPadrao(origem.getStringExtra("nome"), "Seu medicamento");
+        String forma = valorOuPadrao(origem.getStringExtra("forma"), "Medicamento");
+        String dosagem = valorOuPadrao(origem.getStringExtra("dosagem"), "Confira a dosagem cadastrada");
+        String horario = valorOuPadrao(origem.getStringExtra("horario"), "--:--");
+        String quantidade = origem.getStringExtra("quantidade");
+
+        Intent abrirTela = new Intent(context, AlarmeActivity.class);
+        abrirTela.putExtras(origem);
+        abrirTela.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+
+        PendingIntent telaPendente = PendingIntent.getActivity(
+                context,
+                notificationId,
+                abrirTela,
+                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
+        );
+
+        PendingIntent acaoTomado = criarAcaoPendente(
+                context, origem, ACAO_TOMADO, notificationId + 1
+        );
+        PendingIntent acaoAdiar = criarAcaoPendente(
+                context, origem, ACAO_ADIAR, notificationId + 2
+        );
+
+        String resumo = forma + " • " + dosagem;
+        if (quantidade != null && !quantidade.trim().isEmpty()) {
+            resumo += " • " + quantidade;
+        }
+
+        NotificationCompat.Builder notificacao =
+                new NotificationCompat.Builder(context, NotificacaoUtils.CHANNEL_ID)
+                        .setSmallIcon(R.drawable.ic_medication)
+                        .setContentTitle("Hora do medicamento: " + nome)
+                        .setContentText(resumo)
+                        .setStyle(new NotificationCompat.BigTextStyle()
+                                .setBigContentTitle(nome)
+                                .bigText(resumo + "\nHorário programado: " + horario))
+                        .setColor(0xFF1A4FBF)
+                        .setPriority(NotificationCompat.PRIORITY_MAX)
+                        .setCategory(NotificationCompat.CATEGORY_ALARM)
+                        .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+                        .setOngoing(true)
+                        .setAutoCancel(false)
+                        // Sem setFullScreenIntent: o primeiro contato é o heads-up do Android.
+                        // Tocar no aviso abre a tela detalhada do próprio aplicativo.
+                        .setContentIntent(telaPendente)
+                        .addAction(R.drawable.ic_medication, "Tomado", acaoTomado)
+                        .addAction(R.drawable.ic_clock, "Adiar 5 min", acaoAdiar);
+
+        try {
+            NotificationManagerCompat.from(context).notify(notificationId, notificacao.build());
+            iniciarVibracao(context);
+        } catch (SecurityException permissaoNegada) {
+            // A permissão pode ser revogada pelo usuário entre o agendamento e o disparo.
         }
     }
 
-    private static void iniciarVibracao(Context c) {
-        Vibrator v = obterVibrador(c);
-        if (v == null || !v.hasVibrator()) return;
-        if (Build.VERSION.SDK_INT >= 26)
-            v.vibrate(VibrationEffect.createWaveform(VIBRACAO, 0));
-        else v.vibrate(VIBRACAO, 0);
-    }
-
-    private static void pararVibracao(Context c) {
-        Vibrator v = obterVibrador(c);
-        if (v != null) v.cancel();
-    }
-
-    private static Vibrator obterVibrador(Context c) {
-        if (Build.VERSION.SDK_INT >= 31) {
-            VibratorManager vm = (VibratorManager)c.getSystemService(Context.VIBRATOR_MANAGER_SERVICE);
-            return vm == null ? null : vm.getDefaultVibrator();
+    private void marcarComoTomado(Context context, long medicamentoId, long instante) {
+        if (medicamentoId < 0) {
+            return;
         }
-        return (Vibrator)c.getSystemService(Context.VIBRATOR_SERVICE);
+
+        AppDatabase.executor.execute(() -> AppDatabase.getInstance(context)
+                .registroDoseDao()
+                .marcarDoseDoAlarmeComoTomada(
+                        medicamentoId, instante, System.currentTimeMillis()
+                ));
+    }
+
+    private void encerrarAlerta(Context context, int notificationId) {
+        pararVibracao(context);
+        NotificationManagerCompat.from(context).cancel(notificationId);
+    }
+
+    private void agendarAdiado(Context context, Intent origem) {
+        Intent lembreteAdiado = new Intent(context, LembreteReceiver.class);
+        lembreteAdiado.putExtras(origem);
+        lembreteAdiado.setAction(null);
+
+        long novoInstante = System.currentTimeMillis() + CINCO_MINUTOS_MS;
+        lembreteAdiado.putExtra("instante", novoInstante);
+
+        // Request code exclusivo: o adiamento não pode sobrescrever o alarme diário.
+        int requestCode = gerarIdNotificacao(
+                origem.getLongExtra("medicamento_id", -1),
+                origem.getStringExtra("horario")
+        ) ^ 0x5F3759DF;
+
+        PendingIntent pendente = PendingIntent.getBroadcast(
+                context,
+                requestCode,
+                lembreteAdiado,
+                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
+        );
+
+        AlarmManager alarmManager =
+                (AlarmManager) context.getSystemService(Context.ALARM_SERVICE);
+
+        if (alarmManager == null) {
+            return;
+        }
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+                && alarmManager.canScheduleExactAlarms()) {
+            alarmManager.setExactAndAllowWhileIdle(
+                    AlarmManager.RTC_WAKEUP, novoInstante, pendente
+            );
+        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            // Alternativa do sistema: pode sofrer pequenos atrasos de economia de bateria.
+            alarmManager.setAndAllowWhileIdle(
+                    AlarmManager.RTC_WAKEUP, novoInstante, pendente
+            );
+        } else {
+            alarmManager.set(AlarmManager.RTC_WAKEUP, novoInstante, pendente);
+        }
+    }
+
+    private PendingIntent criarAcaoPendente(
+            Context context, Intent origem, String acao, int requestCode
+    ) {
+        Intent acaoIntent = new Intent(context, LembreteReceiver.class);
+        acaoIntent.setAction(acao);
+        acaoIntent.putExtras(origem);
+
+        return PendingIntent.getBroadcast(
+                context,
+                requestCode,
+                acaoIntent,
+                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
+        );
+    }
+
+    private void iniciarVibracao(Context context) {
+        Vibrator vibrator = obterVibrador(context);
+        if (vibrator == null || !vibrator.hasVibrator()) {
+            return;
+        }
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            vibrator.vibrate(VibrationEffect.createWaveform(PADRAO_VIBRACAO, 0));
+        } else {
+            vibrator.vibrate(PADRAO_VIBRACAO, 0);
+        }
+    }
+
+    private void pararVibracao(Context context) {
+        Vibrator vibrator = obterVibrador(context);
+        if (vibrator != null) {
+            vibrator.cancel();
+        }
+    }
+
+    private Vibrator obterVibrador(Context context) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            VibratorManager manager =
+                    (VibratorManager) context.getSystemService(Context.VIBRATOR_MANAGER_SERVICE);
+            return manager == null ? null : manager.getDefaultVibrator();
+        }
+
+        return (Vibrator) context.getSystemService(Context.VIBRATOR_SERVICE);
+    }
+
+    private int gerarIdNotificacao(long medicamentoId, String horario) {
+        return (Long.toString(medicamentoId) + "|" + valorOuPadrao(horario, ""))
+                .hashCode();
+    }
+
+    private String valorOuPadrao(String valor, String padrao) {
+        return valor == null || valor.trim().isEmpty() ? padrao : valor;
     }
 }
