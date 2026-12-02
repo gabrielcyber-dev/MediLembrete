@@ -1,10 +1,162 @@
 package com.example.medilembrete;
-import androidx.appcompat.app.AppCompatActivity;import android.graphics.Color;import android.graphics.drawable.GradientDrawable;import android.os.Bundle;import android.widget.LinearLayout;import android.widget.TextView;
-import com.example.medilembrete.data.AppDatabase;import com.example.medilembrete.data.entity.Medicamento;import com.example.medilembrete.data.entity.RegistroDose;import com.example.medilembrete.data.entity.StatusDose;
-import java.text.SimpleDateFormat;import java.util.*;
-public class HistoricoActivity extends AppCompatActivity{
- private LinearLayout lista;private Map<Long,Medicamento> meds=new HashMap<>();private List<RegistroDose> registros=new ArrayList<>();
- @Override protected void onCreate(Bundle b){super.onCreate(b);setContentView(R.layout.activity_historico);
-        InsetsUtils.aplicar(this);lista=findViewById(R.id.listaHistorico);findViewById(R.id.menuInicio).setOnClickListener(v->finish());findViewById(R.id.menuMedicamentos).setOnClickListener(v->startActivity(new android.content.Intent(this,MeusMedicamentosActivity.class)));findViewById(R.id.menuHistorico).setOnClickListener(v->{});AppDatabase db=AppDatabase.getInstance(this);db.medicamentoDao().listarTodos().observe(this,ms->{meds.clear();if(ms!=null)for(Medicamento m:ms)meds.put(m.getId(),m);render();});db.registroDoseDao().historicoCompleto().observe(this,rs->{registros=rs==null?new ArrayList<>():rs;render();});}
- private void render(){lista.removeAllViews();int tomados=0,perdidos=0;for(RegistroDose r:registros){if(r.getStatus()==StatusDose.TOMADO)tomados++;if(r.getStatus()==StatusDose.PERDIDO)perdidos++;}int total=registros.size(),pct=total==0?0:Math.round(tomados*100f/total);((TextView)findViewById(R.id.txtAdesao)).setText("Adesão ao tratamento\n"+pct+"%  ·  "+tomados+" tomados  ·  "+perdidos+" perdidos");if(total==0){TextView vazio=new TextView(this);vazio.setText("Ainda não existem doses registradas no histórico.");vazio.setTextColor(Color.GRAY);vazio.setPadding(12,28,12,28);lista.addView(vazio);return;}SimpleDateFormat data=new SimpleDateFormat("dd/MM/yyyy",Locale.getDefault()),hora=new SimpleDateFormat("HH:mm",Locale.getDefault());for(RegistroDose r:registros){Medicamento m=meds.get(r.getMedicamentoId());String nome=m==null?"Medicamento":m.getNome();String quando=data.format(new Date(r.getDataHoraProgramada()))+" · "+hora.format(new Date(r.getDataHoraProgramada()));String status=r.getStatus()==StatusDose.TOMADO?"Tomado":r.getStatus()==StatusDose.PERDIDO?"Perdido":"Pendente";TextView item=new TextView(this);item.setText(nome+"\n"+quando+"     "+status);item.setTextColor(r.getStatus()==StatusDose.PERDIDO?Color.rgb(220,38,38):Color.rgb(15,23,42));item.setTextSize(14);item.setPadding(16,16,16,16);GradientDrawable bg=new GradientDrawable();bg.setColor(Color.WHITE);bg.setCornerRadius(22);bg.setStroke(1,Color.rgb(226,232,240));item.setBackground(bg);LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.bottomMargin=10;lista.addView(item,p);}}
+
+import android.content.Intent;
+import android.graphics.Color;
+import android.graphics.drawable.GradientDrawable;
+import android.os.Bundle;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+
+import androidx.appcompat.app.AppCompatActivity;
+
+import com.example.medilembrete.data.AppDatabase;
+import com.example.medilembrete.data.entity.Medicamento;
+import com.example.medilembrete.data.entity.RegistroDose;
+import com.example.medilembrete.data.entity.StatusDose;
+
+import java.text.SimpleDateFormat;
+import java.util.ArrayList;
+import java.util.Date;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+
+/** Apresenta o histórico de doses e um resumo dos registros armazenados. */
+public class HistoricoActivity extends AppCompatActivity {
+
+    private LinearLayout listaHistorico;
+    private final Map<Long, Medicamento> medicamentosPorId = new HashMap<>();
+    private List<RegistroDose> registros = new ArrayList<>();
+
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        setContentView(R.layout.activity_historico);
+        InsetsUtils.aplicar(this);
+
+        listaHistorico = findViewById(R.id.listaHistorico);
+
+        findViewById(R.id.menuInicio).setOnClickListener(view -> finish());
+        findViewById(R.id.menuMedicamentos).setOnClickListener(view ->
+                startActivity(new Intent(this, MeusMedicamentosActivity.class)));
+
+        AppDatabase database = AppDatabase.getInstance(this);
+
+        // O histórico e os nomes são observados separadamente e combinados na renderização.
+        database.medicamentoDao().listarTodos().observe(this, medicamentos -> {
+            medicamentosPorId.clear();
+            if (medicamentos != null) {
+                for (Medicamento medicamento : medicamentos) {
+                    medicamentosPorId.put(medicamento.getId(), medicamento);
+                }
+            }
+            renderizarHistorico();
+        });
+
+        database.registroDoseDao().historicoCompleto().observe(this, novosRegistros -> {
+            registros = novosRegistros == null ? new ArrayList<>() : novosRegistros;
+            renderizarHistorico();
+        });
+    }
+
+    private void renderizarHistorico() {
+        listaHistorico.removeAllViews();
+
+        int tomadas = 0;
+        int perdidas = 0;
+
+        for (RegistroDose registro : registros) {
+            if (registro.getStatus() == StatusDose.TOMADO) {
+                tomadas++;
+            } else if (registro.getStatus() == StatusDose.PERDIDO) {
+                perdidas++;
+            }
+        }
+
+        int total = registros.size();
+        int percentualAdesao = total == 0 ? 0 : Math.round(tomadas * 100f / total);
+
+        TextView resumo = findViewById(R.id.txtAdesao);
+        resumo.setText(
+                "Adesão ao tratamento\n"
+                        + percentualAdesao + "%  ·  "
+                        + tomadas + " tomados  ·  "
+                        + perdidas + " perdidos"
+        );
+
+        if (total == 0) {
+            TextView vazio = new TextView(this);
+            vazio.setText("Ainda não existem doses registradas no histórico.");
+            vazio.setTextColor(Color.GRAY);
+            vazio.setPadding(dp(12), dp(28), dp(12), dp(28));
+            listaHistorico.addView(vazio);
+            return;
+        }
+
+        SimpleDateFormat formatoData =
+                new SimpleDateFormat("dd/MM/yyyy", Locale.getDefault());
+        SimpleDateFormat formatoHora =
+                new SimpleDateFormat("HH:mm", Locale.getDefault());
+
+        for (RegistroDose registro : registros) {
+            listaHistorico.addView(
+                    criarItemHistorico(registro, formatoData, formatoHora)
+            );
+        }
+    }
+
+    private TextView criarItemHistorico(
+            RegistroDose registro,
+            SimpleDateFormat formatoData,
+            SimpleDateFormat formatoHora
+    ) {
+        Medicamento medicamento = medicamentosPorId.get(registro.getMedicamentoId());
+        String nome = medicamento == null ? "Medicamento" : medicamento.getNome();
+
+        Date dataProgramada = new Date(registro.getDataHoraProgramada());
+        String quando = formatoData.format(dataProgramada)
+                + " · "
+                + formatoHora.format(dataProgramada);
+
+        String status = obterTextoStatus(registro.getStatus());
+
+        TextView item = new TextView(this);
+        item.setText(nome + "\n" + quando + "     " + status);
+        item.setTextColor(registro.getStatus() == StatusDose.PERDIDO
+                ? Color.rgb(220, 38, 38)
+                : Color.rgb(15, 23, 42));
+        item.setTextSize(14);
+        item.setPadding(dp(16), dp(16), dp(16), dp(16));
+
+        GradientDrawable fundo = new GradientDrawable();
+        fundo.setColor(Color.WHITE);
+        fundo.setCornerRadius(dp(18));
+        fundo.setStroke(dp(1), Color.rgb(226, 232, 240));
+        item.setBackground(fundo);
+
+        LinearLayout.LayoutParams parametros =
+                new LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.MATCH_PARENT,
+                        LinearLayout.LayoutParams.WRAP_CONTENT
+                );
+        parametros.bottomMargin = dp(10);
+        item.setLayoutParams(parametros);
+
+        return item;
+    }
+
+    private String obterTextoStatus(StatusDose status) {
+        if (status == StatusDose.TOMADO) {
+            return "Tomado";
+        }
+        if (status == StatusDose.PERDIDO) {
+            return "Perdido";
+        }
+        return "Pendente";
+    }
+
+    private int dp(int valor) {
+        return (int) (valor * getResources().getDisplayMetrics().density + 0.5f);
+    }
 }
