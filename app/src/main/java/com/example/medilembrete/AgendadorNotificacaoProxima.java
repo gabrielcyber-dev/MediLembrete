@@ -44,8 +44,16 @@ final class AgendadorNotificacaoProxima {
                             android.app.PendingIntent.FLAG_IMMUTABLE);
             android.app.AlarmManager am = (android.app.AlarmManager)
                     context.getSystemService(Context.ALARM_SERVICE);
-            if (am != null) am.setAndAllowWhileIdle(android.app.AlarmManager.RTC_WAKEUP,
-                    proximo.getTimeInMillis(), pi);
+            if (am != null) {
+                if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S
+                        && am.canScheduleExactAlarms()) {
+                    am.setExactAndAllowWhileIdle(android.app.AlarmManager.RTC_WAKEUP,
+                            proximo.getTimeInMillis(), pi);
+                } else {
+                    am.setAndAllowWhileIdle(android.app.AlarmManager.RTC_WAKEUP,
+                            proximo.getTimeInMillis(), pi);
+                }
+            }
         });
     }
 }
