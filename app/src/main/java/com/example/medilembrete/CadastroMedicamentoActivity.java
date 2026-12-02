@@ -75,6 +75,7 @@ public class CadastroMedicamentoActivity extends AppCompatActivity {
         atualizarModoDaTela();
 
         if (estaEditando()) {
+            btnSalvar.setEnabled(false);
             carregarMedicamentoExistente();
         } else {
             dataInicioOriginal = System.currentTimeMillis();
@@ -180,6 +181,7 @@ public class CadastroMedicamentoActivity extends AppCompatActivity {
 
         atualizarUnidade();
         atualizarPreviaHorarios();
+        btnSalvar.setEnabled(true);
     }
 
     private void selecionarForma(String forma) {
@@ -259,7 +261,6 @@ public class CadastroMedicamentoActivity extends AppCompatActivity {
         if ("Comprimido".equals(forma)) return "comprimidos";
         if ("Cápsula".equals(forma)) return "cápsulas";
         if ("Líquido".equals(forma)) return "ml";
-        if ("Injeção".equals(forma)) return "unidades";
         return "aplicações";
     }
 
