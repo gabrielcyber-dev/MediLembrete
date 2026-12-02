@@ -55,6 +55,7 @@ public final class AgendadorNotificacoes {
         intent.putExtra("nome", medicamento.getNome());
         intent.putExtra("dosagem", medicamento.getDosagem() == null ? "" : medicamento.getDosagem());
         intent.putExtra("horario", horario);
+        intent.putExtra("instante", instante);
         int requestCode = (medicamento.getId() + "|" + horario).hashCode();
         PendingIntent pending = PendingIntent.getBroadcast(context, requestCode, intent,
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
