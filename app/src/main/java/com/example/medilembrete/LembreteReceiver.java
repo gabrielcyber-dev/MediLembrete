@@ -107,6 +107,7 @@ public class LembreteReceiver extends BroadcastReceiver {
                                 .bigText(resumo + "\nHorário programado: " + horario))
                         .setColor(0xFF1A4FBF)
                         .setPriority(NotificationCompat.PRIORITY_MAX)
+                        .setOnlyAlertOnce(false)
                         .setCategory(NotificationCompat.CATEGORY_ALARM)
                         .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
                         .setOngoing(true)
