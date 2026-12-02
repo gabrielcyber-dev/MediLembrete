@@ -107,7 +107,9 @@ public class LembreteReceiver extends BroadcastReceiver {
         AlarmManager am = (AlarmManager)c.getSystemService(Context.ALARM_SERVICE);
         if (am != null) {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M)
-                am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, novoInstante, pi);
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && am.canScheduleExactAlarms())
+                    am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, novoInstante, pi);
+                else am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, novoInstante, pi);
             else am.set(AlarmManager.RTC_WAKEUP, novoInstante, pi);
         }
     }
