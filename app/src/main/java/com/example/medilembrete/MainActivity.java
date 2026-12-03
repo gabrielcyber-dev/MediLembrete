@@ -45,6 +45,28 @@ public class MainActivity extends AppCompatActivity {
     private final Map<Long, Medicamento> medicamentosPorId = new HashMap<>();
     private List<RegistroDose> dosesHoje = new ArrayList<>();
 
+    private final android.os.Handler relogio = new android.os.Handler(android.os.Looper.getMainLooper());
+    private final Runnable atualizarRelogio = new Runnable() {
+        public void run() {
+            atualizarProximo();
+            relogio.postDelayed(this, 15000);
+        }
+    };
+    private androidx.lifecycle.LiveData<RegistroDose> consultaProxima;
+    private void atualizarProximo() {
+        if (consultaProxima != null) consultaProxima.removeObservers(this);
+        consultaProxima = AppDatabase.getInstance(this).registroDoseDao().proximaDosePendente(System.currentTimeMillis());
+        consultaProxima.observe(this, dose -> {
+            if (dose == null) { txtProximoLembrete.setText("Nenhum lembrete programado."); return; }
+            Medicamento m = medicamentosPorId.get(dose.getMedicamentoId());
+            txtProximoLembrete.setText((m == null ? "Próxima dose" : m.getNome()) + " · " + new SimpleDateFormat("dd/MM HH:mm", Locale.getDefault()).format(dose.getDataHoraProgramada()));
+        });
+    }
+    @Override protected void onPause() {
+        relogio.removeCallbacks(atualizarRelogio);
+        super.onPause();
+    }
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -134,24 +156,6 @@ public class MainActivity extends AppCompatActivity {
                     renderizarAgendaDoDia();
                 });
 
-        db.registroDoseDao().proximaDosePendente(System.currentTimeMillis())
-                .observe(this, proximaDose -> {
-                    // A exibição completa do próximo lembrete depende da associação
-                    // entre dose, medicamento e horário, que será implementada na etapa de agenda.
-                    if (proximaDose == null) {
-                        txtProximoLembrete.setText(
-                                "Nenhum lembrete programado. Configure os horários dos medicamentos.");
-                    } else {
-                        String horario = new SimpleDateFormat("HH:mm", Locale.getDefault())
-                                .format(proximaDose.getDataHoraProgramada());
-                        Medicamento medicamento = medicamentosPorId.get(
-                                proximaDose.getMedicamentoId());
-                        String nomeMedicamento = medicamento == null
-                                ? "Próxima dose" : medicamento.getNome();
-                        txtProximoLembrete.setText(nomeMedicamento + " · " + horario);
-                    }
-                });
-
         findViewById(R.id.menuInicio).setOnClickListener(view -> {
             // A aba atual já é Início.
         });
@@ -170,6 +174,11 @@ public class MainActivity extends AppCompatActivity {
     @Override
     protected void onResume() {
         super.onResume();
+        relogio.removeCallbacks(atualizarRelogio);
+        atualizarRelogio.run();
+        Calendar amanha = Calendar.getInstance();
+        amanha.add(Calendar.DAY_OF_MONTH, 1);
+        new RegistroDoseRepository(AppDatabase.getInstance(this)).gerarDosesDoDia(amanha.getTimeInMillis(), null);
 
         // Ao voltar das configurações, refaz os alarmes com a permissão recém-concedida.
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
@@ -193,6 +202,7 @@ public class MainActivity extends AppCompatActivity {
             }
         }
         renderizarAgendaDoDia();
+        atualizarProximo();
 
         txtTotalMedicamentos.setText(quantidade + " total");
         txtQuantidadeMedicamentos.setText(String.valueOf(quantidade));
