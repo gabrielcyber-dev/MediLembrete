@@ -115,6 +115,17 @@ public interface RegistroDoseDao {
             + "WHERE id = :registroId AND status != 'TOMADO'")
     int marcarComoTomada(long registroId, long dataHoraRegistro);
 
+    /** Marca como perdida a dose cuja notificação foi explicitamente dispensada. */
+    @Transaction
+    default void registrarDoseComoPerdida(long medicamentoId, long instante) {
+        RegistroDose dose = buscarDoseNoInstante(medicamentoId, instante);
+        if (dose == null) {
+            inserir(new RegistroDose(medicamentoId, instante, null, StatusDose.PERDIDO));
+        } else {
+            marcarDoseDoAlarmeComoPerdida(medicamentoId, instante);
+        }
+    }
+
     /** Confirma a dose acionada pelo alarme usando medicamento e instante programado. */
     @Query("UPDATE registros_dose "
             + "SET status = 'TOMADO', data_hora_registro = :registradoEm "
