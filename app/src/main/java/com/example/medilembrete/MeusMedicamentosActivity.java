@@ -93,9 +93,16 @@ public class MeusMedicamentosActivity extends AppCompatActivity {
         nome.setMaxLines(2);
         linhaTitulo.addView(nome, new LinearLayout.LayoutParams(0, -2, 1f));
 
-        TextView etiqueta = texto("ATIVO", 10, Color.rgb(53, 112, 82), Typeface.BOLD);
+        String situacao = situacaoTratamento(medicamento);
+        boolean encerrado = "ENCERRADO".equals(situacao);
+        boolean agendado = "AGENDADO".equals(situacao);
+        int corSituacao = encerrado ? Color.rgb(100, 116, 139)
+                : (agendado ? Color.rgb(149, 105, 36) : Color.rgb(53, 112, 82));
+        int fundoSituacao = encerrado ? Color.rgb(241, 245, 249)
+                : (agendado ? Color.rgb(250, 244, 226) : Color.rgb(232, 245, 236));
+        TextView etiqueta = texto(situacao, 10, corSituacao, Typeface.BOLD);
         etiqueta.setPadding(dp(9), dp(5), dp(9), dp(5));
-        etiqueta.setBackground(fundo(Color.rgb(232, 245, 236), dp(20), Color.rgb(232, 245, 236)));
+        etiqueta.setBackground(fundo(fundoSituacao, dp(20), fundoSituacao));
         linhaTitulo.addView(etiqueta);
 
         String dosagem = valor(medicamento.getDosagem(), "Dosagem não informada");
@@ -172,6 +179,13 @@ public class MeusMedicamentosActivity extends AppCompatActivity {
         } catch (RuntimeException erro) {
             return medicamento.getHorarioInicial();
         }
+    }
+
+    private String situacaoTratamento(Medicamento medicamento) {
+        long agora = System.currentTimeMillis();
+        if (medicamento.getDataFim() != null && medicamento.getDataFim() < agora) return "ENCERRADO";
+        if (medicamento.getDataInicio() > agora) return "AGENDADO";
+        return "EM USO";
     }
 
     private String montarDuracao(Medicamento medicamento) {
