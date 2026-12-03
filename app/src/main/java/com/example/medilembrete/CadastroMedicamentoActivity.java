@@ -37,7 +37,7 @@ public class CadastroMedicamentoActivity extends AppCompatActivity {
     private static final long ID_INVALIDO = -1L;
 
     private static final String[] CORES = {
-            "#FF3E00", "#7902E8", "#10F0FF", "#8EEB10", "#FF980F"
+            "#C65D3B", "#7656A6", "#3D8F91", "#56865C", "#B8792F"
     };
 
     private EditText etNome;
