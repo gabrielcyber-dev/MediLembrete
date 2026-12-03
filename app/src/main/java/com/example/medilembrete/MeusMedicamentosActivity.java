@@ -27,9 +27,13 @@ public class MeusMedicamentosActivity extends AppCompatActivity {
 
         listaMedicamentos = findViewById(R.id.listaCompletaMedicamentos);
 
-        findViewById(R.id.menuInicio).setOnClickListener(view -> finish());
+        findViewById(R.id.menuInicio).setOnClickListener(view ->
+                NavegacaoPrincipal.irPara(this, MainActivity.class));
+        findViewById(R.id.menuMedicamentos).setOnClickListener(view -> {
+            // A aba atual já é Medicamentos.
+        });
         findViewById(R.id.menuHistorico).setOnClickListener(view ->
-                startActivity(new Intent(this, HistoricoActivity.class)));
+                NavegacaoPrincipal.irPara(this, HistoricoActivity.class));
 
         // A lista observa o Room e é redesenhada sempre que os dados mudam.
         AppDatabase.getInstance(this)
