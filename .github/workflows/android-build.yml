@@ -11,7 +11,7 @@ on:
 
 jobs:
   build:
-    name: Build and unit tests
+    name: Build, unit and instrumented tests
     runs-on: ubuntu-latest
 
     steps:
@@ -34,3 +34,13 @@ jobs:
 
       - name: Run unit tests and build APK
         run: ./gradlew testDebugUnitTest assembleDebug
+
+      - name: Run instrumented tests on Android emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_2
+          disable-animations: true
+          script: ./gradlew connectedDebugAndroidTest
