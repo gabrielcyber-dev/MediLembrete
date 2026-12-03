@@ -17,6 +17,7 @@ import androidx.appcompat.app.AppCompatActivity;
 
 import com.example.medilembrete.data.AppDatabase;
 import com.example.medilembrete.data.MedicamentoRepository;
+import com.example.medilembrete.data.RegistroDoseRepository;
 import com.example.medilembrete.data.entity.Horario;
 import com.example.medilembrete.data.entity.Medicamento;
 
@@ -408,9 +409,16 @@ public class CadastroMedicamentoActivity extends AppCompatActivity {
                         Toast.LENGTH_SHORT
                 ).show();
 
-                AgendadorNotificacoes.reagendarTodos(this);
-                setResult(RESULT_OK);
-                finish();
+                RegistroDoseRepository dosesRepository =
+                        new RegistroDoseRepository(AppDatabase.getInstance(this));
+                dosesRepository.gerarDosesDoDia(
+                        System.currentTimeMillis(),
+                        quantidadeGerada -> runOnUiThread(() -> {
+                            AgendadorNotificacoes.reagendarTodos(this);
+                            setResult(RESULT_OK);
+                            finish();
+                        })
+                );
             });
 
             if (estaEditando()) {
