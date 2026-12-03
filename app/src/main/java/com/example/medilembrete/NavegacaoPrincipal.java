@@ -16,7 +16,7 @@ public final class NavegacaoPrincipal {
 
     public static void irPara(Context contexto, Class<? extends Activity> destino) {
         Intent intent = new Intent(contexto, destino);
-        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
+        intent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
         contexto.startActivity(intent);
 
         if (contexto instanceof Activity) {
