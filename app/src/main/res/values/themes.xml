@@ -1,12 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <style
-        name="AppTheme"
+        name="AppThemeBase"
         parent="Theme.AppCompat.Light.NoActionBar">
-        <item
-            name="android:fontFamily">
-            sans-serif-rounded
-        </item>
         <item
             name="android:colorAccent">
             #1A4FBF
@@ -21,15 +17,12 @@
         </item>
         <item
             name="android:navigationBarColor">
-            #FFFFFF
+            #182B4D
         </item>
         <item
             name="android:windowActionModeOverlay">
             true
         </item>
-        <item
-            name="android:windowLightNavigationBar">
-            true
-        </item>
     </style>
+    <style name="AppTheme" parent="AppThemeBase"/>
 </resources>

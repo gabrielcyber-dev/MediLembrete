@@ -33,11 +33,13 @@ public class RegistroDoseRepository {
         void aoConcluir(T resultado);
     }
 
+    private final AppDatabase database;
     private final MedicamentoDao medicamentoDao;
     private final HorarioDao horarioDao;
     private final RegistroDoseDao registroDoseDao;
 
     public RegistroDoseRepository(@NonNull AppDatabase db) {
+        this.database = db;
         this.medicamentoDao = db.medicamentoDao();
         this.horarioDao = db.horarioDao();
         this.registroDoseDao = db.registroDoseDao();
@@ -103,25 +105,30 @@ public class RegistroDoseRepository {
      */
     public void gerarDosesDoDia(long dia, Callback<Integer> callback) {
         AppDatabase.executor.execute(() -> {
-            long inicioDoDia = GeradorDeDoses.inicioDoDia(dia);
-            long fimDoDia = GeradorDeDoses.inicioDoDiaSeguinte(dia);
-            int criadas = 0;
+            int criadas = database.runInTransaction(() -> {
+                long inicioDoDia = GeradorDeDoses.inicioDoDia(dia);
+                long fimDoDia = GeradorDeDoses.inicioDoDiaSeguinte(dia);
+                int totalCriado = 0;
 
-            for (Medicamento medicamento : medicamentoDao.listarAtivosNoPeriodoSync(inicioDoDia, fimDoDia)) {
-                for (long instante : instantesValidosDoDia(medicamento.getId(), inicioDoDia)) {
-                    // um tratamento pode comecar ou terminar no meio do dia
-                    if (!GeradorDeDoses.tratamentoAtivoEm(
-                            medicamento.getDataInicio(), medicamento.getDataFim(), instante)) {
-                        continue;
-                    }
+                for (Medicamento medicamento : medicamentoDao.listarAtivosNoPeriodoSync(inicioDoDia, fimDoDia)) {
+                    List<String> horarios = horariosDoMedicamento(medicamento.getId());
+                    MedicamentoRepository.removerPendentesObsoletas(database, medicamento, horarios);
+                    for (long instante : GeradorDeDoses.instantesDoDia(inicioDoDia, horarios)) {
+                        // um tratamento pode comecar ou terminar no meio do dia
+                        if (!GeradorDeDoses.tratamentoAtivoEm(
+                                medicamento.getDataInicio(), medicamento.getDataFim(), instante)) {
+                            continue;
+                        }
 
-                    long id = registroDoseDao.inserirSeNaoExistir(new RegistroDose(
-                            medicamento.getId(), instante, null, StatusDose.PENDENTE));
-                    if (id != -1) {
-                        criadas++;
+                        long id = registroDoseDao.inserirSeNaoExistir(new RegistroDose(
+                                medicamento.getId(), instante, null, StatusDose.PENDENTE));
+                        if (id != -1) {
+                            totalCriado++;
+                        }
                     }
                 }
-            }
+                return totalCriado;
+            });
 
             if (callback != null) {
                 callback.aoConcluir(criadas);
@@ -129,26 +136,17 @@ public class RegistroDoseRepository {
         });
     }
 
-    /**
-     * Horários do medicamento convertidos nos instantes daquele dia. Um horário
-     * gravado fora do formato "HH:mm" é ignorado, para não impedir a geração das
-     * outras doses - a validação do formato é da tela de horários (Tela 3).
-     */
-    private List<Long> instantesValidosDoDia(long medicamentoId, long inicioDoDia) {
+    private List<String> horariosDoMedicamento(long medicamentoId) {
         List<String> horarios = new ArrayList<>();
         for (Horario horario : horarioDao.listarPorMedicamentoSync(medicamentoId)) {
-            horarios.add(horario.getHorario());
-        }
-
-        List<Long> instantes = new ArrayList<>();
-        for (String horario : horarios) {
             try {
-                instantes.add(GeradorDeDoses.instanteDaDose(inicioDoDia, horario));
-            } catch (IllegalArgumentException horarioInvalido) {
-                // ignora apenas este horario
+                GeradorDeDoses.instanteDaDose(System.currentTimeMillis(), horario.getHorario());
+                horarios.add(horario.getHorario());
+            } catch (IllegalArgumentException invalido) {
+                // Permite abrir a agenda mesmo com dados antigos fora do formato esperado.
             }
         }
-        return instantes;
+        return horarios;
     }
 
     /**

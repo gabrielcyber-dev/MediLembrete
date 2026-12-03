@@ -142,6 +142,25 @@ public class Medicamento {
         this.quantidadePorDose = quantidadePorDose;
     }
 
+    public String formatarQuantidadePorDose() {
+        boolean singular = quantidadePorDose == 1;
+        String unidade;
+        switch (forma) {
+            case "Comprimido":
+                unidade = singular ? "comprimido" : "comprimidos";
+                break;
+            case "Cápsula":
+                unidade = singular ? "cápsula" : "cápsulas";
+                break;
+            case "Líquido":
+                unidade = "mL";
+                break;
+            default:
+                unidade = singular ? "aplicação" : "aplicações";
+        }
+        return quantidadePorDose + " " + unidade;
+    }
+
     public long getDataInicio() {
         return dataInicio;
     }

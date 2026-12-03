@@ -35,4 +35,10 @@ public interface HorarioDao {
 
     @Query("DELETE FROM horarios WHERE medicamento_id = :medicamentoId")
     void excluirTodosDoMedicamento(long medicamentoId);
+
+    @Query("SELECT EXISTS(SELECT 1 FROM horarios WHERE medicamento_id = :id AND horario = :horario)")
+    boolean contemHorario(long id, String horario);
+
+    @Query("SELECT * FROM horarios ORDER BY horario ASC")
+    LiveData<List<Horario>> observarTodos();
 }

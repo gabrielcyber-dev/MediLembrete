@@ -105,6 +105,13 @@ public interface RegistroDoseDao {
             + "ORDER BY data_hora_programada ASC")
     List<RegistroDose> pendentesAtrasadas(long limite);
 
+    @Query("SELECT * FROM registros_dose WHERE medicamento_id = :medicamentoId "
+            + "AND status = 'PENDENTE'")
+    List<RegistroDose> pendentesDoMedicamento(long medicamentoId);
+
+    @Query("DELETE FROM registros_dose WHERE id = :id AND status = 'PENDENTE'")
+    void excluirPendente(long id);
+
     /** Marca uma dose específica como tomada sem sobrescrever uma já confirmada. */
     @Query("UPDATE registros_dose "
             + "SET status = 'TOMADO', data_hora_registro = :dataHoraRegistro "

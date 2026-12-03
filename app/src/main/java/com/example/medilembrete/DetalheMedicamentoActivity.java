@@ -9,11 +9,13 @@ import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 
 import com.example.medilembrete.data.AppDatabase;
+import com.example.medilembrete.data.entity.Horario;
 import com.example.medilembrete.data.entity.Medicamento;
 
 import java.text.SimpleDateFormat;
 import java.util.Date;
 import java.util.Locale;
+import java.util.List;
 
 /** Exibe os dados de um medicamento e permite editar ou excluir o registro. */
 public class DetalheMedicamentoActivity extends AppCompatActivity {
@@ -83,7 +85,7 @@ public class DetalheMedicamentoActivity extends AppCompatActivity {
     private void confirmarExclusao() {
         new AlertDialog.Builder(this)
                 .setTitle("Excluir medicamento?")
-                .setMessage("Essa ação não poderá ser desfeita.")
+                .setMessage("Os lembretes e o histórico deste medicamento também serão removidos.")
                 .setNegativeButton("Cancelar", null)
                 .setPositiveButton("Excluir", (dialog, which) -> excluirMedicamento())
                 .show();
@@ -94,11 +96,14 @@ public class DetalheMedicamentoActivity extends AppCompatActivity {
             return;
         }
 
+        Medicamento removido = medicamentoAtual;
         AppDatabase.executor.execute(() -> {
-            // Remove os alarmes antes de excluir o registro que os originou.
-            AgendadorNotificacoes.cancelar(this, medicamentoAtual);
-            database.medicamentoDao().excluir(medicamentoAtual);
-            runOnUiThread(this::finish);
+            List<Horario> horarios = database.horarioDao().listarPorMedicamentoSync(removido.getId());
+            database.medicamentoDao().excluir(removido);
+            runOnUiThread(() -> {
+                AgendadorNotificacoes.cancelar(this, removido.getId(), horarios);
+                finish();
+            });
         });
     }
 
@@ -132,28 +137,9 @@ public class DetalheMedicamentoActivity extends AppCompatActivity {
     }
 
     private String montarResumoDosagem(Medicamento medicamento) {
-        String unidade = obterUnidade(medicamento);
-        return medicamento.getDosagem()
-                + " — "
-                + medicamento.getQuantidadePorDose()
-                + " "
-                + unidade;
-    }
-
-    private String obterUnidade(Medicamento medicamento) {
-        String forma = medicamento.getForma();
-        int quantidade = medicamento.getQuantidadePorDose();
-
-        if ("Comprimido".equals(forma)) {
-            return quantidade == 1 ? "comprimido" : "comprimidos";
-        }
-        if ("Cápsula".equals(forma)) {
-            return quantidade == 1 ? "cápsula" : "cápsulas";
-        }
-        if ("Líquido".equals(forma)) {
-            return "ml";
-        }
-        return quantidade == 1 ? "aplicação" : "aplicações";
+        String dosagem = medicamento.getDosagem();
+        String quantidade = medicamento.formatarQuantidadePorDose();
+        return dosagem == null || dosagem.trim().isEmpty() ? quantidade : dosagem + " — " + quantidade;
     }
 
     private String formatarFrequencia(int intervaloHoras) {

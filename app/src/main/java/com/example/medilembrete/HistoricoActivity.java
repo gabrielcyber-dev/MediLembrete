@@ -2,7 +2,7 @@ package com.example.medilembrete;
 
 import android.content.Intent;
 import android.graphics.Color;
-import android.graphics.drawable.GradientDrawable;
+import android.widget.Button;
 import android.os.Bundle;
 import android.widget.LinearLayout;
 import android.widget.TextView;
@@ -10,6 +10,7 @@ import android.widget.TextView;
 import androidx.appcompat.app.AppCompatActivity;
 
 import com.example.medilembrete.data.AppDatabase;
+import com.example.medilembrete.data.RegistroDoseRepository;
 import com.example.medilembrete.data.entity.Medicamento;
 import com.example.medilembrete.data.entity.RegistroDose;
 import com.example.medilembrete.data.entity.StatusDose;
@@ -26,6 +27,7 @@ import java.util.Map;
 public class HistoricoActivity extends AppCompatActivity {
 
     private LinearLayout listaHistorico;
+    private RegistroDoseRepository repositorio;
     private final Map<Long, Medicamento> medicamentosPorId = new HashMap<>();
     private List<RegistroDose> registros = new ArrayList<>();
 
@@ -42,6 +44,8 @@ public class HistoricoActivity extends AppCompatActivity {
                 startActivity(new Intent(this, MeusMedicamentosActivity.class)));
 
         AppDatabase database = AppDatabase.getInstance(this);
+        repositorio = new RegistroDoseRepository(database);
+        repositorio.marcarAtrasadasComoPerdidas(System.currentTimeMillis(), null);
 
         // O histórico e os nomes são observados separadamente e combinados na renderização.
         database.medicamentoDao().listarTodos().observe(this, medicamentos -> {
@@ -75,14 +79,18 @@ public class HistoricoActivity extends AppCompatActivity {
         }
 
         int total = registros.size();
-        int percentualAdesao = total == 0 ? 0 : Math.round(tomadas * 100f / total);
+        int concluidas = tomadas + perdidas;
+        String adesao = concluidas == 0 ? "Sem doses concluídas"
+                : Math.round(tomadas * 100f / concluidas) + "%";
+
 
         TextView resumo = findViewById(R.id.txtAdesao);
         resumo.setText(
                 "Adesão ao tratamento\n"
-                        + percentualAdesao + "%  ·  "
+                        + adesao + "  ·  "
                         + tomadas + " tomados  ·  "
-                        + perdidas + " perdidos"
+                        + perdidas + " perdidos  ·  "
+                        + (total - concluidas) + " pendentes"
         );
 
         if (total == 0) {
@@ -106,43 +114,43 @@ public class HistoricoActivity extends AppCompatActivity {
         }
     }
 
-    private TextView criarItemHistorico(
+    private CartaoLista criarItemHistorico(
             RegistroDose registro,
             SimpleDateFormat formatoData,
             SimpleDateFormat formatoHora
     ) {
         Medicamento medicamento = medicamentosPorId.get(registro.getMedicamentoId());
-        String nome = medicamento == null ? "Medicamento" : medicamento.getNome();
+        CartaoLista item = new CartaoLista(this);
+        int texto = Color.rgb(39, 54, 78);
+        item.texto(medicamento == null ? "Medicamento" : medicamento.getNome(), 19, texto, true);
 
-        Date dataProgramada = new Date(registro.getDataHoraProgramada());
-        String quando = formatoData.format(dataProgramada)
-                + " · "
-                + formatoHora.format(dataProgramada);
+        Date programada = new Date(registro.getDataHoraProgramada());
+        item.texto("Programada: " + formatoData.format(programada) + " às "
+                + formatoHora.format(programada), 15, texto, false);
 
-        String status = obterTextoStatus(registro.getStatus());
+        StatusDose status = registro.getStatus();
+        int cor = status == StatusDose.PERDIDO ? Color.rgb(166, 28, 28)
+                : status == StatusDose.TOMADO ? Color.rgb(21, 96, 60) : Color.rgb(119, 76, 15);
+        item.texto(obterTextoStatus(status), 15, cor, true);
 
-        TextView item = new TextView(this);
-        item.setText(nome + "\n" + quando + "     " + status);
-        item.setTextColor(registro.getStatus() == StatusDose.PERDIDO
-                ? Color.rgb(220, 38, 38)
-                : Color.rgb(15, 23, 42));
-        item.setTextSize(14);
-        item.setPadding(dp(16), dp(16), dp(16), dp(16));
+        if (registro.getDataHoraRegistro() != null) {
+            Date confirmada = new Date(registro.getDataHoraRegistro());
+            item.texto("Confirmada: " + formatoData.format(confirmada) + " às "
+                    + formatoHora.format(confirmada), 15, texto, false);
+        }
 
-        GradientDrawable fundo = new GradientDrawable();
-        fundo.setColor(Color.WHITE);
-        fundo.setCornerRadius(dp(18));
-        fundo.setStroke(dp(1), Color.rgb(226, 232, 240));
-        item.setBackground(fundo);
-
-        LinearLayout.LayoutParams parametros =
-                new LinearLayout.LayoutParams(
-                        LinearLayout.LayoutParams.MATCH_PARENT,
-                        LinearLayout.LayoutParams.WRAP_CONTENT
-                );
-        parametros.bottomMargin = dp(10);
-        item.setLayoutParams(parametros);
-
+        if (status == StatusDose.PERDIDO) {
+            Button marcar = new Button(this);
+            marcar.setText("Marcar como tomado");
+            marcar.setAllCaps(false);
+            marcar.setMinHeight(dp(48));
+            marcar.setOnClickListener(view -> {
+                marcar.setEnabled(false);
+                repositorio.marcarComoTomada(registro.getId(), System.currentTimeMillis(),
+                        alterou -> runOnUiThread(() -> marcar.setEnabled(!alterou)));
+            });
+            item.addView(marcar);
+        }
         return item;
     }
 

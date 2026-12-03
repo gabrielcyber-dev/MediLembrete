@@ -2,6 +2,7 @@ package com.example.medilembrete;
 
 import android.app.TimePickerDialog;
 import android.graphics.Color;
+import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
 import android.view.Gravity;
@@ -14,6 +15,7 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.lifecycle.LiveData;
 
 import com.example.medilembrete.data.AppDatabase;
 import com.example.medilembrete.data.MedicamentoRepository;
@@ -59,7 +61,8 @@ public class CadastroMedicamentoActivity extends AppCompatActivity {
 
     private long medicamentoId = ID_INVALIDO;
     private long dataInicioOriginal;
-    private Medicamento medicamentoOriginal;
+    private List<Horario> horariosOriginais;
+    private boolean medicamentoCarregado;
     private String horarioInicial = "08:00";
 
     @Override
@@ -147,21 +150,28 @@ public class CadastroMedicamentoActivity extends AppCompatActivity {
     private void carregarMedicamentoExistente() {
         AppDatabase db = AppDatabase.getInstance(this);
 
-        db.medicamentoDao().buscarPorId(medicamentoId).observe(this, medicamento -> {
+        LiveData<List<Horario>> horariosSalvos =
+                db.horarioDao().listarPorMedicamento(medicamentoId);
+        horariosSalvos.observe(this, horarios -> {
+            horariosOriginais = horarios;
+            btnSalvar.setEnabled(horarios != null && medicamentoCarregado);
+            horariosSalvos.removeObservers(this);
+        });
+        LiveData<Medicamento> medicamentoSalvo =
+                db.medicamentoDao().buscarPorId(medicamentoId);
+        medicamentoSalvo.observe(this, medicamento -> {
             if (medicamento == null) {
                 Toast.makeText(this, "Medicamento não encontrado.", Toast.LENGTH_LONG).show();
                 finish();
                 return;
             }
+            medicamentoCarregado = true;
             preencherFormulario(medicamento);
+            medicamentoSalvo.removeObservers(this);
         });
-
-
     }
 
     private void preencherFormulario(Medicamento medicamento) {
-        medicamentoOriginal = medicamento;
-
         etNome.setText(medicamento.getNome());
         etDosagem.setText(medicamento.getDosagem());
         etQuantidade.setText(String.valueOf(medicamento.getQuantidadePorDose()));
@@ -182,7 +192,7 @@ public class CadastroMedicamentoActivity extends AppCompatActivity {
 
         atualizarUnidade();
         atualizarPreviaHorarios();
-        btnSalvar.setEnabled(true);
+        btnSalvar.setEnabled(horariosOriginais != null);
     }
 
     private void selecionarForma(String forma) {
@@ -336,7 +346,7 @@ public class CadastroMedicamentoActivity extends AppCompatActivity {
             textoHorario.setText(horario);
             textoHorario.setTextColor(Color.rgb(26, 79, 191));
             textoHorario.setTextSize(15);
-            textoHorario.setTypeface(null, 1);
+            textoHorario.setTypeface(null, Typeface.BOLD);
             card.addView(textoHorario);
         }
     }
@@ -399,6 +409,7 @@ public class CadastroMedicamentoActivity extends AppCompatActivity {
 
         btnSalvar.setEnabled(false);
         List<String> horarios = calcularHorarios();
+        List<Horario> horariosAnteriores = horariosOriginais;
 
         try {
             MedicamentoRepository.Callback callback = idSalvo -> runOnUiThread(() -> {
@@ -408,14 +419,19 @@ public class CadastroMedicamentoActivity extends AppCompatActivity {
                         Toast.LENGTH_SHORT
                 ).show();
 
+                if (estaEditando()) {
+                    AgendadorNotificacoes.cancelar(this, medicamento.getId(), horariosAnteriores);
+                }
                 AgendadorNotificacoes.reagendarTodos(this);
+                if (!NotificacaoUtils.lembretesHabilitados(this)) {
+                    Toast.makeText(this, "Ative as notificações na tela inicial para receber os lembretes.",
+                            Toast.LENGTH_LONG).show();
+                }
                 setResult(RESULT_OK);
                 finish();
             });
 
             if (estaEditando()) {
-                // Cancela os PendingIntents que usam os horários antigos antes de gravar os novos.
-                AgendadorNotificacoes.cancelar(this, medicamentoOriginal);
                 repository.atualizar(medicamento, horarios, callback);
             } else {
                 repository.cadastrar(medicamento, horarios, callback);
