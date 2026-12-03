@@ -2,6 +2,7 @@ package com.example.medilembrete;
 
 import android.app.AlarmManager;
 import android.app.PendingIntent;
+import android.app.NotificationManager;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
@@ -27,6 +28,7 @@ public class LembreteReceiver extends BroadcastReceiver {
 
     public static final String ACAO_TOMADO = "com.example.medilembrete.TOMADO";
     public static final String ACAO_ADIAR = "com.example.medilembrete.ADIAR";
+    public static final String ACAO_DISPENSADO = "com.example.medilembrete.DISPENSADO";
 
     private static final long[] PADRAO_VIBRACAO = {0, 900, 450, 900, 450};
     private static final long CINCO_MINUTOS_MS = 5 * 60 * 1000L;
@@ -37,6 +39,12 @@ public class LembreteReceiver extends BroadcastReceiver {
         long instante = intent.getLongExtra("instante", System.currentTimeMillis());
         String horario = intent.getStringExtra("horario");
         int notificationId = gerarIdNotificacao(medicamentoId, horario);
+
+        if (ACAO_DISPENSADO.equals(intent.getAction())) {
+            marcarComoPerdido(context, medicamentoId, instante);
+            pararVibracao(context);
+            return;
+        }
 
         if (ACAO_TOMADO.equals(intent.getAction())) {
             marcarComoTomado(context, medicamentoId, instante);
@@ -91,6 +99,9 @@ public class LembreteReceiver extends BroadcastReceiver {
         PendingIntent acaoAdiar = criarAcaoPendente(
                 context, origem, ACAO_ADIAR, notificationId + 2
         );
+        PendingIntent acaoDispensada = criarAcaoPendente(
+                context, origem, ACAO_DISPENSADO, notificationId + 3
+        );
 
         String resumo = forma + " • " + dosagem;
         if (quantidade != null && !quantidade.trim().isEmpty()) {
@@ -110,13 +121,26 @@ public class LembreteReceiver extends BroadcastReceiver {
                         .setOnlyAlertOnce(false)
                         .setCategory(NotificationCompat.CATEGORY_ALARM)
                         .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
-                        .setOngoing(true)
+                        .setPublicVersion(new NotificationCompat.Builder(context, NotificacaoUtils.CHANNEL_ID)
+                                .setSmallIcon(R.drawable.ic_medication)
+                                .setContentTitle("MedLembrete")
+                                .setContentText("Hora do seu medicamento")
+                                .build())
+                        // O aviso pode sair da faixa flutuante, mas permanece na central
+                        // até uma ação ou remoção explícita pelo usuário.
+                        .setOngoing(false)
                         .setAutoCancel(false)
-                        // Sem setFullScreenIntent: o primeiro contato é o heads-up do Android.
-                        // Tocar no aviso abre a tela detalhada do próprio aplicativo.
+                        .setDeleteIntent(acaoDispensada)
                         .setContentIntent(telaPendente)
                         .addAction(R.drawable.ic_medication, "Tomado", acaoTomado)
                         .addAction(R.drawable.ic_clock, "Adiar 5 min", acaoAdiar);
+
+        NotificationManager manager = context.getSystemService(NotificationManager.class);
+        boolean podeAbrirTelaCheia = Build.VERSION.SDK_INT < 34
+                || (manager != null && manager.canUseFullScreenIntent());
+        if (podeAbrirTelaCheia) {
+            notificacao.setFullScreenIntent(telaPendente, true);
+        }
 
         try {
             NotificationManagerCompat.from(context).notify(notificationId, notificacao.build());
@@ -124,6 +148,12 @@ public class LembreteReceiver extends BroadcastReceiver {
         } catch (SecurityException permissaoNegada) {
             // A permissão pode ser revogada pelo usuário entre o agendamento e o disparo.
         }
+    }
+
+    private void marcarComoPerdido(Context context, long medicamentoId, long instante) {
+        if (medicamentoId < 0) return;
+        AppDatabase.executor.execute(() -> AppDatabase.getInstance(context)
+                .registroDoseDao().registrarDoseComoPerdida(medicamentoId, instante));
     }
 
     private void marcarComoTomado(Context context, long medicamentoId, long instante) {
