@@ -4,10 +4,6 @@
         name="AppThemeBase"
         parent="Theme.AppCompat.Light.NoActionBar">
         <item
-            name="android:fontFamily">
-            sans-serif-rounded
-        </item>
-        <item
             name="android:colorAccent">
             #1A4FBF
         </item>
