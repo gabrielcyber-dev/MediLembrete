@@ -6,6 +6,7 @@ import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 import android.os.Build;
+import android.os.PowerManager;
 import android.os.VibrationEffect;
 import android.os.Vibrator;
 import android.os.VibratorManager;
@@ -136,6 +137,7 @@ public class LembreteReceiver extends BroadcastReceiver {
 
         try {
             NotificationManagerCompat.from(context).notify(notificationId, notificacao.build());
+            acenderTela(context);
             iniciarVibracao(context);
         } catch (SecurityException permissaoNegada) {
             // A permissão pode ser revogada pelo usuário entre o agendamento e o disparo.
@@ -228,6 +230,23 @@ public class LembreteReceiver extends BroadcastReceiver {
                 acaoIntent,
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
         );
+    }
+
+    @SuppressWarnings("deprecation")
+    private void acenderTela(Context context) {
+        PowerManager gerenciador =
+                (PowerManager) context.getSystemService(Context.POWER_SERVICE);
+        if (gerenciador == null) return;
+
+        PowerManager.WakeLock bloqueio = gerenciador.newWakeLock(
+                PowerManager.SCREEN_BRIGHT_WAKE_LOCK
+                        | PowerManager.ACQUIRE_CAUSES_WAKEUP
+                        | PowerManager.ON_AFTER_RELEASE,
+                "MedLembrete:Alerta"
+        );
+        // Acende a tela por poucos segundos sem abrir o conteúdo do medicamento
+        // sobre a tela bloqueada. A notificação pública continua protegendo os dados.
+        bloqueio.acquire(5_000L);
     }
 
     private void iniciarVibracao(Context context) {
