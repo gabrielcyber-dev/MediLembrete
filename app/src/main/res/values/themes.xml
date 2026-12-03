@@ -5,7 +5,7 @@
         parent="Theme.AppCompat.Light.NoActionBar">
         <item
             name="android:fontFamily">
-            sans-serif-rounded
+            sans-serif
         </item>
         <item
             name="android:colorAccent">

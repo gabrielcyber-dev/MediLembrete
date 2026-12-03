@@ -128,6 +128,7 @@ public final class AgendadorNotificacoes {
         }
 
         agendarNoSistema(alarmManager, instante, pendingIntent);
+        Log.i(TAG, "Alarme agendado: " + medicamento.getId() + " / " + instante);
     }
 
     /**
@@ -139,12 +140,11 @@ public final class AgendadorNotificacoes {
             long instante,
             PendingIntent pendingIntent
     ) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
-                && alarmManager.canScheduleExactAlarms()) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S
+                || alarmManager.canScheduleExactAlarms()) {
             try {
-                alarmManager.setExactAndAllowWhileIdle(
-                        AlarmManager.RTC_WAKEUP, instante, pendingIntent
-                );
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, instante, pendingIntent);
+                else alarmManager.setExact(AlarmManager.RTC_WAKEUP, instante, pendingIntent);
                 return;
             } catch (SecurityException erro) {
                 Log.w(TAG, "Permissão de alarme exato indisponível; usando alternativa.", erro);

@@ -45,7 +45,8 @@ public final class InsetsUtils {
                     paddingInferior + barrasSistema.bottom
             );
 
-            return insetsJanela;
+            // Os espaços seguros já foram aplicados à raiz; não os aplique novamente nos filhos.
+            return WindowInsetsCompat.CONSUMED;
         });
 
         ViewCompat.requestApplyInsets(raiz);

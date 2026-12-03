@@ -17,6 +17,7 @@ import androidx.appcompat.app.AppCompatActivity;
 
 import com.example.medilembrete.data.AppDatabase;
 import com.example.medilembrete.data.MedicamentoRepository;
+import com.example.medilembrete.data.RegistroDoseRepository;
 import com.example.medilembrete.data.entity.Horario;
 import com.example.medilembrete.data.entity.Medicamento;
 
@@ -36,7 +37,7 @@ public class CadastroMedicamentoActivity extends AppCompatActivity {
     private static final long ID_INVALIDO = -1L;
 
     private static final String[] CORES = {
-            "#FF3E00", "#7902E8", "#10F0FF", "#8EEB10", "#FF980F"
+            "#C65D3B", "#7656A6", "#3D8F91", "#56865C", "#B8792F"
     };
 
     private EditText etNome;
@@ -202,13 +203,13 @@ public class CadastroMedicamentoActivity extends AppCompatActivity {
     }
 
     private void selecionarCor(String cor) {
-        if (CORES[1].equalsIgnoreCase(cor)) {
+        if (CORES[1].equalsIgnoreCase(cor) || "#7902E8".equalsIgnoreCase(cor)) {
             rgCor.check(R.id.corRoxo);
-        } else if (CORES[2].equalsIgnoreCase(cor)) {
+        } else if (CORES[2].equalsIgnoreCase(cor) || "#10F0FF".equalsIgnoreCase(cor)) {
             rgCor.check(R.id.corCiano);
-        } else if (CORES[3].equalsIgnoreCase(cor)) {
+        } else if (CORES[3].equalsIgnoreCase(cor) || "#8EEB10".equalsIgnoreCase(cor)) {
             rgCor.check(R.id.corVerde);
-        } else if (CORES[4].equalsIgnoreCase(cor)) {
+        } else if (CORES[4].equalsIgnoreCase(cor) || "#FF980F".equalsIgnoreCase(cor)) {
             rgCor.check(R.id.corLaranjaClaro);
         } else {
             rgCor.check(R.id.corLaranja);
@@ -408,9 +409,29 @@ public class CadastroMedicamentoActivity extends AppCompatActivity {
                         Toast.LENGTH_SHORT
                 ).show();
 
-                AgendadorNotificacoes.reagendarTodos(this);
-                setResult(RESULT_OK);
-                finish();
+                RegistroDoseRepository dosesRepository =
+                        new RegistroDoseRepository(AppDatabase.getInstance(this));
+
+                Runnable gerarAgendaDoDia = () -> dosesRepository.gerarDosesDoDia(
+                        System.currentTimeMillis(),
+                        quantidadeGerada -> runOnUiThread(() -> {
+                            AgendadorNotificacoes.reagendarTodos(this);
+                            setResult(RESULT_OK);
+                            finish();
+                        })
+                );
+
+                if (estaEditando()) {
+                    // Mantém doses já tomadas/perdidas e substitui apenas as pendentes
+                    // pelos horários recém-salvos.
+                    AppDatabase.executor.execute(() -> {
+                        AppDatabase.getInstance(this).registroDoseDao()
+                                .excluirPendentesDoMedicamento(medicamentoId);
+                        runOnUiThread(gerarAgendaDoDia);
+                    });
+                } else {
+                    gerarAgendaDoDia.run();
+                }
             });
 
             if (estaEditando()) {

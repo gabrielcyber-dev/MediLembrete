@@ -6,6 +6,7 @@ import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 import android.os.Build;
+import android.os.PowerManager;
 import android.os.VibrationEffect;
 import android.os.Vibrator;
 import android.os.VibratorManager;
@@ -20,23 +21,41 @@ import com.example.medilembrete.data.entity.StatusDose;
 /**
  * Recebe o disparo do AlarmManager e também os botões da notificação.
  *
- * A notificação usa o heads-up padrão do Android. Ao tocar nela, o usuário
- * abre a tela detalhada; o aviso não força a abertura da tela cheia sozinho.
+ * A notificação usa o heads-up padrão do Android. A tela completa só é aberta
+ * quando o usuário toca no aviso; a tela bloqueada usa a versão pública genérica.
  */
 public class LembreteReceiver extends BroadcastReceiver {
 
     public static final String ACAO_TOMADO = "com.example.medilembrete.TOMADO";
     public static final String ACAO_ADIAR = "com.example.medilembrete.ADIAR";
+    public static final String ACAO_DISPENSADO = "com.example.medilembrete.DISPENSADO";
 
     private static final long[] PADRAO_VIBRACAO = {0, 900, 450, 900, 450};
     private static final long CINCO_MINUTOS_MS = 5 * 60 * 1000L;
 
     @Override
     public void onReceive(Context context, Intent intent) {
+        android.util.Log.i("MedLembreteAlarm", "Broadcast recebido: " + intent.getAction());
+        final PendingResult resultado = goAsync();
+        final Context app = context.getApplicationContext();
+        AppDatabase.executor.execute(() -> {
+            try { processar(app, intent); }
+            catch (RuntimeException erro) { android.util.Log.e("MedLembreteAlarm", "Falha no lembrete", erro); }
+            finally { resultado.finish(); }
+        });
+    }
+
+    private void processar(Context context, Intent intent) {
         long medicamentoId = intent.getLongExtra("medicamento_id", -1);
         long instante = intent.getLongExtra("instante", System.currentTimeMillis());
         String horario = intent.getStringExtra("horario");
         int notificationId = gerarIdNotificacao(medicamentoId, horario);
+
+        if (ACAO_DISPENSADO.equals(intent.getAction())) {
+            marcarComoPerdido(context, medicamentoId, instante);
+            pararVibracao(context);
+            return;
+        }
 
         if (ACAO_TOMADO.equals(intent.getAction())) {
             marcarComoTomado(context, medicamentoId, instante);
@@ -52,7 +71,7 @@ public class LembreteReceiver extends BroadcastReceiver {
 
         exibirLembrete(context, intent, notificationId);
         // O próximo horário diário é independente do adiamento de cinco minutos.
-        AgendadorNotificacaoProxima.reagendar(context, intent);
+        if (!intent.getBooleanExtra("adiado", false)) AgendadorNotificacaoProxima.reagendar(context, intent);
     }
 
     private void exibirLembrete(Context context, Intent origem, int notificationId) {
@@ -63,9 +82,13 @@ public class LembreteReceiver extends BroadcastReceiver {
 
         // Garante que a dose exista no histórico mesmo se a geração diária ainda não ocorreu.
         if (medicamentoId >= 0) {
-            AppDatabase.executor.execute(() -> AppDatabase.getInstance(context)
-                    .registroDoseDao().inserirSeNaoExistir(
-                            new RegistroDose(medicamentoId, instante, null, StatusDose.PENDENTE)));
+            try {
+                AppDatabase.getInstance(context).registroDoseDao().inserirSeNaoExistir(
+                        new RegistroDose(medicamentoId, instante, null, StatusDose.PENDENTE));
+            } catch (RuntimeException erro) {
+                // Uma falha de persistência não deve impedir o aviso de medicamento.
+                android.util.Log.e("MedLembreteAlarm", "Falha ao registrar dose", erro);
+            }
         }
 
         String nome = valorOuPadrao(origem.getStringExtra("nome"), "Seu medicamento");
@@ -91,6 +114,9 @@ public class LembreteReceiver extends BroadcastReceiver {
         PendingIntent acaoAdiar = criarAcaoPendente(
                 context, origem, ACAO_ADIAR, notificationId + 2
         );
+        PendingIntent acaoDispensada = criarAcaoPendente(
+                context, origem, ACAO_DISPENSADO, notificationId + 3
+        );
 
         String resumo = forma + " • " + dosagem;
         if (quantidade != null && !quantidade.trim().isEmpty()) {
@@ -110,20 +136,38 @@ public class LembreteReceiver extends BroadcastReceiver {
                         .setOnlyAlertOnce(false)
                         .setCategory(NotificationCompat.CATEGORY_ALARM)
                         .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
-                        .setOngoing(true)
+                        .setPublicVersion(new NotificationCompat.Builder(context, NotificacaoUtils.CHANNEL_ID)
+                                .setSmallIcon(R.drawable.ic_medication)
+                                .setContentTitle("MedLembrete")
+                                .setContentText("Hora do seu medicamento")
+                                .build())
+                        // O aviso pode sair da faixa flutuante, mas permanece na central
+                        // até uma ação ou remoção explícita pelo usuário.
+                        .setOngoing(false)
                         .setAutoCancel(false)
-                        // Sem setFullScreenIntent: o primeiro contato é o heads-up do Android.
-                        // Tocar no aviso abre a tela detalhada do próprio aplicativo.
+                        .setDeleteIntent(acaoDispensada)
                         .setContentIntent(telaPendente)
                         .addAction(R.drawable.ic_medication, "Tomado", acaoTomado)
                         .addAction(R.drawable.ic_clock, "Adiar 5 min", acaoAdiar);
 
         try {
-            NotificationManagerCompat.from(context).notify(notificationId, notificacao.build());
+            NotificationManagerCompat manager = NotificationManagerCompat.from(context);
+            if (!manager.areNotificationsEnabled()) {
+                android.util.Log.w("MedLembreteAlarm", "Notificações desabilitadas pelo sistema");
+                return;
+            }
+            manager.notify(notificationId, notificacao.build());
+            android.util.Log.i("MedLembreteAlarm", "Notificação publicada: " + notificationId);
+            acenderTela(context);
             iniciarVibracao(context);
         } catch (SecurityException permissaoNegada) {
-            // A permissão pode ser revogada pelo usuário entre o agendamento e o disparo.
+            android.util.Log.e("MedLembreteAlarm", "Permissão de notificação negada", permissaoNegada);
         }
+    }
+
+    private void marcarComoPerdido(Context context, long medicamentoId, long instante) {
+        if (medicamentoId < 0) return;
+        AppDatabase.getInstance(context).registroDoseDao().registrarDoseComoPerdida(medicamentoId, instante);
     }
 
     private void marcarComoTomado(Context context, long medicamentoId, long instante) {
@@ -131,11 +175,7 @@ public class LembreteReceiver extends BroadcastReceiver {
             return;
         }
 
-        AppDatabase.executor.execute(() -> AppDatabase.getInstance(context)
-                .registroDoseDao()
-                .registrarDoseComoTomada(
-                        medicamentoId, instante, System.currentTimeMillis()
-                ));
+        AppDatabase.getInstance(context).registroDoseDao().registrarDoseComoTomada(medicamentoId, instante, System.currentTimeMillis());
     }
 
     private void encerrarAlerta(Context context, int notificationId) {
@@ -149,7 +189,7 @@ public class LembreteReceiver extends BroadcastReceiver {
         lembreteAdiado.setAction(null);
 
         long novoInstante = System.currentTimeMillis() + CINCO_MINUTOS_MS;
-        lembreteAdiado.putExtra("instante", novoInstante);
+        lembreteAdiado.putExtra("adiado", true);
 
         // Request code exclusivo: o adiamento não pode sobrescrever o alarme diário.
         int requestCode = gerarIdNotificacao(
@@ -171,12 +211,11 @@ public class LembreteReceiver extends BroadcastReceiver {
             return;
         }
 
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
-                && alarmManager.canScheduleExactAlarms()) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S
+                || alarmManager.canScheduleExactAlarms()) {
             try {
-                alarmManager.setExactAndAllowWhileIdle(
-                        AlarmManager.RTC_WAKEUP, novoInstante, pendente
-                );
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, novoInstante, pendente);
+                else alarmManager.setExact(AlarmManager.RTC_WAKEUP, novoInstante, pendente);
                 return;
             } catch (SecurityException permissaoRevogada) {
                 // A permissão pode mudar entre a consulta e o agendamento.
@@ -206,6 +245,23 @@ public class LembreteReceiver extends BroadcastReceiver {
                 acaoIntent,
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
         );
+    }
+
+    @SuppressWarnings("deprecation")
+    private void acenderTela(Context context) {
+        PowerManager gerenciador =
+                (PowerManager) context.getSystemService(Context.POWER_SERVICE);
+        if (gerenciador == null) return;
+
+        PowerManager.WakeLock bloqueio = gerenciador.newWakeLock(
+                PowerManager.SCREEN_BRIGHT_WAKE_LOCK
+                        | PowerManager.ACQUIRE_CAUSES_WAKEUP
+                        | PowerManager.ON_AFTER_RELEASE,
+                "MedLembrete:Alerta"
+        );
+        // Acende a tela por poucos segundos sem abrir o conteúdo do medicamento
+        // sobre a tela bloqueada. A notificação pública continua protegendo os dados.
+        bloqueio.acquire(5_000L);
     }
 
     private void iniciarVibracao(Context context) {

@@ -3,6 +3,9 @@ package com.example.medilembrete;
 import android.content.Intent;
 import android.graphics.Color;
 import android.os.Bundle;
+import android.graphics.drawable.GradientDrawable;
+import android.view.Gravity;
+import android.widget.LinearLayout;
 import android.widget.TextView;
 
 import androidx.appcompat.app.AlertDialog;
@@ -55,22 +58,40 @@ public class DetalheMedicamentoActivity extends AppCompatActivity {
 
     private void observarHorarios() {
         database.horarioDao().listarPorMedicamento(medicamentoId).observe(this, horarios -> {
-            TextView textoHorarios = findViewById(R.id.txtHorariosDetalhe);
+            LinearLayout listaHorarios = findViewById(R.id.layoutHorariosDetalhe);
+            listaHorarios.removeAllViews();
 
             if (horarios == null || horarios.isEmpty()) {
-                textoHorarios.setText("Nenhum horário configurado.");
+                TextView vazio = new TextView(this);
+                vazio.setText("Nenhum horário configurado.");
+                vazio.setTextColor(Color.rgb(100, 116, 139));
+                vazio.setTextSize(14);
+                listaHorarios.addView(vazio);
                 return;
             }
 
-            StringBuilder texto = new StringBuilder("Horários: ");
-            for (int indice = 0; indice < horarios.size(); indice++) {
-                if (indice > 0) {
-                    texto.append("  ·  ");
-                }
-                texto.append(horarios.get(indice).getHorario());
-            }
+            int corDestaque = obterCor(medicamentoAtual == null
+                    ? "#64748B" : medicamentoAtual.getCorIdentificacao());
+            for (com.example.medilembrete.data.entity.Horario horario : horarios) {
+                TextView cartaoHorario = new TextView(this);
+                cartaoHorario.setText(horario.getHorario());
+                cartaoHorario.setTextColor(Color.rgb(38, 52, 93));
+                cartaoHorario.setTextSize(15);
+                cartaoHorario.setTypeface(null, 1);
+                cartaoHorario.setGravity(Gravity.CENTER);
+                cartaoHorario.setPadding(dp(4), dp(10), dp(4), dp(10));
 
-            textoHorarios.setText(texto.toString());
+                GradientDrawable fundo = new GradientDrawable();
+                fundo.setColor(Color.rgb(248, 250, 252));
+                fundo.setCornerRadius(dp(12));
+                fundo.setStroke(dp(1), misturarComBranco(corDestaque, 0.55f));
+                cartaoHorario.setBackground(fundo);
+
+                LinearLayout.LayoutParams parametros =
+                        new LinearLayout.LayoutParams(0, dp(48), 1f);
+                parametros.setMargins(dp(3), 0, dp(3), 0);
+                listaHorarios.addView(cartaoHorario, parametros);
+            }
         });
     }
 
@@ -104,7 +125,8 @@ public class DetalheMedicamentoActivity extends AppCompatActivity {
 
     private void preencherDetalhes(Medicamento medicamento) {
         int corIdentificacao = obterCor(medicamento.getCorIdentificacao());
-        findViewById(R.id.headerDetalhe).setBackgroundColor(corIdentificacao);
+        findViewById(R.id.headerDetalhe).setBackgroundColor(
+                misturarComBranco(corIdentificacao, 0.84f));
 
         ((TextView) findViewById(R.id.txtNomeDetalhe))
                 .setText(medicamento.getNome());
@@ -181,7 +203,21 @@ public class DetalheMedicamentoActivity extends AppCompatActivity {
         try {
             return Color.parseColor(codigoCor);
         } catch (IllegalArgumentException erro) {
-            return Color.rgb(255, 62, 0);
+            return Color.rgb(198, 93, 59);
         }
+    }
+
+    private int misturarComBranco(int cor, float proporcaoBranco) {
+        int vermelho = Math.round(Color.red(cor) * (1 - proporcaoBranco)
+                + 255 * proporcaoBranco);
+        int verde = Math.round(Color.green(cor) * (1 - proporcaoBranco)
+                + 255 * proporcaoBranco);
+        int azul = Math.round(Color.blue(cor) * (1 - proporcaoBranco)
+                + 255 * proporcaoBranco);
+        return Color.rgb(vermelho, verde, azul);
+    }
+
+    private int dp(int valor) {
+        return (int) (valor * getResources().getDisplayMetrics().density + 0.5f);
     }
 }
