@@ -136,10 +136,13 @@ public class MainActivity extends AppCompatActivity {
                     }
                 });
 
+        findViewById(R.id.menuInicio).setOnClickListener(view -> {
+            // A aba atual já é Início.
+        });
         findViewById(R.id.menuMedicamentos).setOnClickListener(view ->
-                startActivity(new Intent(this, MeusMedicamentosActivity.class)));
+                NavegacaoPrincipal.irPara(this, MeusMedicamentosActivity.class));
         findViewById(R.id.menuHistorico).setOnClickListener(view ->
-                startActivity(new Intent(this, HistoricoActivity.class)));
+                NavegacaoPrincipal.irPara(this, HistoricoActivity.class));
 
         Button btnAdicionar = findViewById(R.id.btnAdicionar);
         btnAdicionar.setOnClickListener(view -> {
