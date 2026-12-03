@@ -2,7 +2,6 @@ package com.example.medilembrete;
 
 import android.app.AlarmManager;
 import android.app.PendingIntent;
-import android.app.NotificationManager;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
@@ -21,8 +20,8 @@ import com.example.medilembrete.data.entity.StatusDose;
 /**
  * Recebe o disparo do AlarmManager e também os botões da notificação.
  *
- * A notificação usa o heads-up padrão do Android. Ao tocar nela, o usuário
- * abre a tela detalhada; o aviso não força a abertura da tela cheia sozinho.
+ * A notificação usa o heads-up padrão do Android. A tela completa só é aberta
+ * quando o usuário toca no aviso; a tela bloqueada usa a versão pública genérica.
  */
 public class LembreteReceiver extends BroadcastReceiver {
 
@@ -134,13 +133,6 @@ public class LembreteReceiver extends BroadcastReceiver {
                         .setContentIntent(telaPendente)
                         .addAction(R.drawable.ic_medication, "Tomado", acaoTomado)
                         .addAction(R.drawable.ic_clock, "Adiar 5 min", acaoAdiar);
-
-        NotificationManager manager = context.getSystemService(NotificationManager.class);
-        boolean podeAbrirTelaCheia = Build.VERSION.SDK_INT < 34
-                || (manager != null && manager.canUseFullScreenIntent());
-        if (podeAbrirTelaCheia) {
-            notificacao.setFullScreenIntent(telaPendente, true);
-        }
 
         try {
             NotificationManagerCompat.from(context).notify(notificationId, notificacao.build());
