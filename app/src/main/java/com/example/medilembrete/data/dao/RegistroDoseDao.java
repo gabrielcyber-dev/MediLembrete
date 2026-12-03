@@ -138,6 +138,13 @@ public interface RegistroDoseDao {
             long registradoEm
     );
 
+    /** Marca como perdida uma dose pendente dispensada na central de notificações. */
+    @Query("UPDATE registros_dose SET status = 'PERDIDO' "
+            + "WHERE medicamento_id = :medicamentoId "
+            + "AND data_hora_programada = :instante "
+            + "AND status = 'PENDENTE'")
+    int marcarDoseDoAlarmeComoPerdida(long medicamentoId, long instante);
+
     /** Marca como perdidas as doses pendentes cujo horário já passou. */
     @Query("UPDATE registros_dose SET status = 'PERDIDO' "
             + "WHERE status = 'PENDENTE' AND data_hora_programada < :limite")
