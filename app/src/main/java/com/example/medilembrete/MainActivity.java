@@ -147,7 +147,11 @@ public class MainActivity extends AppCompatActivity {
                     } else {
                         String horario = new SimpleDateFormat("HH:mm", Locale.getDefault())
                                 .format(proximaDose.getDataHoraProgramada());
-                        txtProximoLembrete.setText("Próxima dose programada para " + horario);
+                        Medicamento medicamento = medicamentosPorId.get(
+                                proximaDose.getMedicamentoId());
+                        String nomeMedicamento = medicamento == null
+                                ? "Próxima dose" : medicamento.getNome();
+                        txtProximoLembrete.setText(nomeMedicamento + " · " + horario);
                     }
                 });
 
