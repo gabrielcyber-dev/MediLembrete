@@ -6,10 +6,10 @@
         <shape
             android:shape="oval">
             <solid
-                android:color="#FF980F"/>
+                android:color="#B8792F"/>
             <stroke
                 android:width="3dp"
-                android:color="#1A4FBF"/>
+                android:color="#475569"/>
             <size
                 android:width="27dp"
                 android:height="27dp"/>
