@@ -37,9 +37,13 @@ public class HistoricoActivity extends AppCompatActivity {
 
         listaHistorico = findViewById(R.id.listaHistorico);
 
-        findViewById(R.id.menuInicio).setOnClickListener(view -> finish());
+        findViewById(R.id.menuInicio).setOnClickListener(view ->
+                NavegacaoPrincipal.irPara(this, MainActivity.class));
         findViewById(R.id.menuMedicamentos).setOnClickListener(view ->
-                startActivity(new Intent(this, MeusMedicamentosActivity.class)));
+                NavegacaoPrincipal.irPara(this, MeusMedicamentosActivity.class));
+        findViewById(R.id.menuHistorico).setOnClickListener(view -> {
+            // A aba atual já é Histórico.
+        });
 
         AppDatabase database = AppDatabase.getInstance(this);
 
@@ -65,16 +69,20 @@ public class HistoricoActivity extends AppCompatActivity {
 
         int tomadas = 0;
         int perdidas = 0;
+        List<RegistroDose> dosesConcluidas = new ArrayList<>();
 
         for (RegistroDose registro : registros) {
             if (registro.getStatus() == StatusDose.TOMADO) {
                 tomadas++;
+                dosesConcluidas.add(registro);
             } else if (registro.getStatus() == StatusDose.PERDIDO) {
                 perdidas++;
+                dosesConcluidas.add(registro);
             }
         }
 
-        int total = registros.size();
+        // Doses futuras continuam na agenda da tela inicial; não são histórico.
+        int total = dosesConcluidas.size();
         int percentualAdesao = total == 0 ? 0 : Math.round(tomadas * 100f / total);
 
         TextView resumo = findViewById(R.id.txtAdesao);
@@ -87,7 +95,9 @@ public class HistoricoActivity extends AppCompatActivity {
 
         if (total == 0) {
             TextView vazio = new TextView(this);
-            vazio.setText("Ainda não existem doses registradas no histórico.");
+            vazio.setText(registros.isEmpty()
+                    ? "Ainda não existem doses registradas."
+                    : "Nenhuma dose concluída até agora. As próximas doses aparecem na tela inicial.");
             vazio.setTextColor(Color.GRAY);
             vazio.setPadding(dp(12), dp(28), dp(12), dp(28));
             listaHistorico.addView(vazio);
@@ -99,7 +109,7 @@ public class HistoricoActivity extends AppCompatActivity {
         SimpleDateFormat formatoHora =
                 new SimpleDateFormat("HH:mm", Locale.getDefault());
 
-        for (RegistroDose registro : registros) {
+        for (RegistroDose registro : dosesConcluidas) {
             listaHistorico.addView(
                     criarItemHistorico(registro, formatoData, formatoHora)
             );
