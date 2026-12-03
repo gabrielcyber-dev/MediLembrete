@@ -36,10 +36,7 @@ public final class AgendadorNotificacoes {
     public static void reagendarTodos(Context context) {
         Context contextoSeguro = context.getApplicationContext();
 
-        AppDatabase.executor.execute(() -> reagendarTodosSync(contextoSeguro));
-    }
-
-    static void reagendarTodosSync(Context contextoSeguro) {
+        AppDatabase.executor.execute(() -> {
             AppDatabase database = AppDatabase.getInstance(contextoSeguro);
             Calendar agora = Calendar.getInstance();
 
@@ -63,6 +60,7 @@ public final class AgendadorNotificacoes {
                     );
                 }
             }
+        });
     }
 
     private static void agendarProximaOcorrencia(
@@ -141,14 +139,12 @@ public final class AgendadorNotificacoes {
             long instante,
             PendingIntent pendingIntent
     ) {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S
-                || alarmManager.canScheduleExactAlarms()) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+                && alarmManager.canScheduleExactAlarms()) {
             try {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                    alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, instante, pendingIntent);
-                } else {
-                    alarmManager.setExact(AlarmManager.RTC_WAKEUP, instante, pendingIntent);
-                }
+                alarmManager.setExactAndAllowWhileIdle(
+                        AlarmManager.RTC_WAKEUP, instante, pendingIntent
+                );
                 return;
             } catch (SecurityException erro) {
                 Log.w(TAG, "Permissão de alarme exato indisponível; usando alternativa.", erro);

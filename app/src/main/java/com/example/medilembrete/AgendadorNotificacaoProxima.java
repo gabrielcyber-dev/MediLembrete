@@ -27,7 +27,7 @@ final class AgendadorNotificacaoProxima {
         }
 
         Context contextoSeguro = context.getApplicationContext();
-        {
+        AppDatabase.executor.execute(() -> {
             Medicamento medicamento = AppDatabase.getInstance(contextoSeguro)
                     .medicamentoDao()
                     .buscarPorIdSync(medicamentoId);
@@ -61,6 +61,6 @@ final class AgendadorNotificacaoProxima {
             } catch (NumberFormatException | IndexOutOfBoundsException erro) {
                 Log.w(TAG, "Não foi possível reagendar o horário " + horario, erro);
             }
-        }
+        });
     }
 }
