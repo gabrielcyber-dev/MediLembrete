@@ -17,7 +17,7 @@ O MedLembrete agenda lembretes com o AlarmManager. A entrega e a apresentação 
 - Ao tocar em **Tomado** ou **Adiar 5 min**, o alerta atual é encerrado e a vibração é interrompida.
 - Dispensar somente a faixa flutuante (heads-up) não deve concluir nem perder a dose: a notificação permanece na central e o alerta continua ativo.
 - Se o usuário remover a notificação da central, a ação de remoção registra a dose como **perdida** e interrompe a vibração.
-- O Android e os fabricantes controlam quando a tela acende para uma notificação. O app solicita um alerta de alta prioridade, mas não consegue garantir que a tela será ligada em todos os aparelhos ou estados de economia de energia.
+- No disparo do alarme, o app tenta acender a tela por poucos segundos com um bloqueio de energia temporário e publica um aviso de alta prioridade. O Android e os fabricantes ainda podem limitar esse comportamento em determinados aparelhos ou estados de economia de energia.
 
 ## "Pausar atividade do app se não for usado"
 
