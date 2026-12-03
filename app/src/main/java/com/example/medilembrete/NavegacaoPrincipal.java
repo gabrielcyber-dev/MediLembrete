@@ -6,7 +6,8 @@ import android.content.Intent;
 
 /**
  * Mantém as três abas principais como destinos independentes, sem empilhar
- * uma aba sobre a outra. A navegação inferior troca a raiz da tarefa.
+ * uma aba sobre a outra. A navegação inferior retorna à instância existente
+ * quando o destino já está na pilha, sem recriar a tela inicial.
  */
 public final class NavegacaoPrincipal {
 
