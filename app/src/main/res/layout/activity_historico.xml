@@ -13,19 +13,19 @@
         android:paddingEnd="24dp"
         android:paddingTop="22dp"
         android:paddingBottom="18dp"
-        android:background="#FFFFFF">
+        android:background="#1247BE">
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="Histórico"
-            android:textColor="#1E293B"
+            android:textColor="#FFFFFF"
             android:textSize="25sp"
             android:textStyle="bold"/>
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="Acompanhe as doses do seu tratamento"
-            android:textColor="#64748B"
+            android:textColor="#FFFFFF"
             android:textSize="13sp"
             android:layout_marginTop="4dp"/>
     </LinearLayout>
@@ -36,20 +36,20 @@
         android:orientation="vertical"
         android:paddingStart="18dp"
         android:paddingEnd="18dp"
-        android:paddingTop="16dp"
+        android:background="#1247BE" android:paddingTop="0dp"
         android:paddingBottom="10dp">
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical"
-            android:padding="18dp"
-            android:background="@drawable/bg_card_medicamento">
+            android:paddingStart="6dp" android:paddingEnd="6dp" android:paddingBottom="8dp"
+            android:background="#1247BE">
             <TextView
                 android:id="@+id/txtAdesao"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:text="0% de adesão"
-                android:textColor="#26345D"
+                android:textColor="#FFFFFF"
                 android:textSize="24sp"
                 android:textStyle="bold"/>
             <TextView
@@ -57,8 +57,8 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="5dp"
-                android:text="0 doses tomadas · 0 doses perdidas"
-                android:textColor="#64748B"
+                android:text="0 doses tomadas&#10;0 doses perdidas"
+                android:textColor="#FFFFFF"
                 android:textSize="13sp"/>
         </LinearLayout>
     </LinearLayout>
@@ -93,8 +93,7 @@
             android:orientation="vertical"
             android:clickable="true"
             android:focusable="true">
-            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
-                android:text="⌂" android:textSize="22sp" android:textColor="#94A3B8"/>
+            <ImageView android:layout_width="24dp" android:layout_height="24dp" android:src="@drawable/ic_ui_home" android:tint="#94A3B8" android:importantForAccessibility="no"/>
             <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
                 android:text="Início" android:textSize="11sp" android:textColor="#94A3B8"/>
         </LinearLayout>
@@ -107,8 +106,7 @@
             android:orientation="vertical"
             android:clickable="true"
             android:focusable="true">
-            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
-                android:text="▣" android:textSize="21sp" android:textColor="#94A3B8"/>
+            <ImageView android:layout_width="24dp" android:layout_height="24dp" android:src="@drawable/ic_ui_pill" android:tint="#94A3B8" android:importantForAccessibility="no"/>
             <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
                 android:text="Medicamentos" android:textSize="11sp" android:textColor="#94A3B8"/>
         </LinearLayout>
@@ -121,8 +119,7 @@
             android:orientation="vertical"
             android:clickable="true"
             android:focusable="true">
-            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
-                android:text="◷" android:textSize="21sp" android:textColor="#1A4FBF"/>
+            <ImageView android:layout_width="24dp" android:layout_height="24dp" android:src="@drawable/ic_ui_history" android:tint="#1247BE" android:importantForAccessibility="no"/>
             <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
                 android:text="Histórico" android:textSize="11sp" android:textStyle="bold"
                 android:textColor="#1A4FBF"/>

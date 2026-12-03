@@ -7,6 +7,8 @@ import android.os.Bundle;
 import android.view.Gravity;
 import android.widget.LinearLayout;
 import android.widget.TextView;
+import android.widget.ImageButton;
+import com.example.medilembrete.data.RegistroDoseRepository;
 
 import androidx.appcompat.app.AppCompatActivity;
 
@@ -27,6 +29,7 @@ import java.util.Map;
 public class HistoricoActivity extends AppCompatActivity {
 
     private LinearLayout listaHistorico;
+    private RegistroDoseRepository repositorio;
     private final Map<Long, Medicamento> medicamentosPorId = new HashMap<>();
     private List<RegistroDose> registros = new ArrayList<>();
 
@@ -44,6 +47,7 @@ public class HistoricoActivity extends AppCompatActivity {
         findViewById(R.id.menuHistorico).setOnClickListener(view -> { });
 
         AppDatabase database = AppDatabase.getInstance(this);
+        repositorio = new RegistroDoseRepository(database);
         database.medicamentoDao().listarTodos().observe(this, medicamentos -> {
             medicamentosPorId.clear();
             if (medicamentos != null) for (Medicamento m : medicamentos) medicamentosPorId.put(m.getId(), m);
@@ -75,7 +79,7 @@ public class HistoricoActivity extends AppCompatActivity {
         resumo.setText(adesao + "% de adesão");
         TextView detalheResumo = findViewById(R.id.txtResumoHistorico);
         detalheResumo.setText(tomadas + (tomadas == 1 ? " dose tomada" : " doses tomadas")
-                + "  ·  " + perdidas + (perdidas == 1 ? " dose perdida" : " doses perdidas"));
+                + "\n" + perdidas + (perdidas == 1 ? " dose perdida" : " doses perdidas"));
 
         if (total == 0) {
             TextView vazio = texto(registros.isEmpty()
@@ -120,6 +124,20 @@ public class HistoricoActivity extends AppCompatActivity {
         status.setBackground(fundo(perdido ? Color.rgb(253, 237, 235) : Color.rgb(232, 245, 236),
                 dp(20), perdido ? Color.rgb(253, 237, 235) : Color.rgb(232, 245, 236)));
         topo.addView(status);
+        if (perdido) {
+            ImageButton confirmar = new ImageButton(this);
+            confirmar.setImageResource(R.drawable.ic_ui_check);
+            confirmar.setColorFilter(Color.rgb(37, 131, 71));
+            confirmar.setBackground(fundo(Color.rgb(230, 243, 234), dp(24), Color.rgb(230, 243, 234)));
+            confirmar.setContentDescription("Marcar dose como tomada");
+            LinearLayout.LayoutParams acao = new LinearLayout.LayoutParams(dp(48), dp(48));
+            acao.leftMargin = dp(8);
+            topo.addView(confirmar, acao);
+            confirmar.setOnClickListener(v -> {
+                confirmar.setEnabled(false);
+                repositorio.marcarComoTomada(registro.getId(), System.currentTimeMillis(), mudou -> runOnUiThread(() -> confirmar.setEnabled(true)));
+            });
+        }
 
         long instante = registro.getDataHoraProgramada();
         TextView programada = texto("Programada para  " + formatoData.format(new Date(instante))
