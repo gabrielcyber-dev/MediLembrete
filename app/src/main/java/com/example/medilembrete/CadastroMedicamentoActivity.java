@@ -411,7 +411,8 @@ public class CadastroMedicamentoActivity extends AppCompatActivity {
 
                 RegistroDoseRepository dosesRepository =
                         new RegistroDoseRepository(AppDatabase.getInstance(this));
-                dosesRepository.gerarDosesDoDia(
+
+                Runnable gerarAgendaDoDia = () -> dosesRepository.gerarDosesDoDia(
                         System.currentTimeMillis(),
                         quantidadeGerada -> runOnUiThread(() -> {
                             AgendadorNotificacoes.reagendarTodos(this);
@@ -419,6 +420,18 @@ public class CadastroMedicamentoActivity extends AppCompatActivity {
                             finish();
                         })
                 );
+
+                if (estaEditando()) {
+                    // Mantém doses já tomadas/perdidas e substitui apenas as pendentes
+                    // pelos horários recém-salvos.
+                    AppDatabase.executor.execute(() -> {
+                        AppDatabase.getInstance(this).registroDoseDao()
+                                .excluirPendentesDoMedicamento(medicamentoId);
+                        runOnUiThread(gerarAgendaDoDia);
+                    });
+                } else {
+                    gerarAgendaDoDia.run();
+                }
             });
 
             if (estaEditando()) {
