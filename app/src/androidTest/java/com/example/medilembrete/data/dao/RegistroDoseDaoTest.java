@@ -298,19 +298,19 @@ public class RegistroDoseDaoTest {
     @Test
     public void marcarPendentesAtrasadasComoPerdidas_soAfetaAsPendentesComHorarioPassado() {
         long medicamentoId = inserirMedicamento("Losartana");
-        long idAtrasada = registroDoseDao.inserir(
+        registroDoseDao.inserir(
                 new RegistroDose(medicamentoId, hojeAs(8), null, StatusDose.PENDENTE));
-        long idTomada = registroDoseDao.inserir(
+        registroDoseDao.inserir(
                 new RegistroDose(medicamentoId, hojeAs(9), hojeAs(9), StatusDose.TOMADO));
-        long idFutura = registroDoseDao.inserir(
+        registroDoseDao.inserir(
                 new RegistroDose(medicamentoId, hojeAs(20), null, StatusDose.PENDENTE));
 
         int alteradas = registroDoseDao.marcarPendentesAtrasadasComoPerdidas(hojeAs(12));
 
         assertEquals(1, alteradas);
-        assertEquals(StatusDose.PERDIDO, registroDoseDao.buscarPorIdSync(idAtrasada).getStatus());
-        assertEquals(StatusDose.TOMADO, registroDoseDao.buscarPorIdSync(idTomada).getStatus());
-        assertEquals(StatusDose.PENDENTE, registroDoseDao.buscarPorIdSync(idFutura).getStatus());
+        assertEquals(StatusDose.PERDIDO, registroDoseDao.buscarDoseNoInstante(medicamentoId, hojeAs(8)).getStatus());
+        assertEquals(StatusDose.TOMADO, registroDoseDao.buscarDoseNoInstante(medicamentoId, hojeAs(9)).getStatus());
+        assertEquals(StatusDose.PENDENTE, registroDoseDao.buscarDoseNoInstante(medicamentoId, hojeAs(20)).getStatus());
     }
 
 }

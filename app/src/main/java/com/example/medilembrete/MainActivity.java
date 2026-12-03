@@ -1,6 +1,12 @@
 package com.example.medilembrete;
 
 import android.Manifest;
+import android.app.AlarmManager;
+import android.app.NotificationManager;
+import android.net.Uri;
+import android.os.Handler;
+import android.os.Looper;
+import android.provider.Settings;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
@@ -13,11 +19,14 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.lifecycle.LiveData;
+import androidx.core.app.NotificationManagerCompat;
 
 import com.example.medilembrete.data.AppDatabase;
+import com.example.medilembrete.data.GeradorDeDoses;
 import com.example.medilembrete.data.RegistroDoseRepository;
 import com.example.medilembrete.data.entity.Medicamento;
-import com.example.medilembrete.data.entity.StatusDose;
+import com.example.medilembrete.data.entity.RegistroDose;
 
 import java.text.SimpleDateFormat;
 import java.util.Calendar;
@@ -37,6 +46,21 @@ public class MainActivity extends AppCompatActivity {
     private TextView txtPendentesHoje;
     private TextView txtProximoLembrete;
 
+    private RegistroDoseRepository dosesRepository;
+    private LiveData<Integer> tomadasHoje;
+    private LiveData<Integer> pendentesHoje;
+    private LiveData<RegistroDose> proximaDose;
+    private long diaObservado = Long.MIN_VALUE;
+    private boolean horariosExatos;
+    private final Handler relogio = new Handler(Looper.getMainLooper());
+    private final Runnable atualizarRelogio = new Runnable() {
+        @Override
+        public void run() {
+            atualizarPainel();
+            relogio.postDelayed(this, 60_000 - System.currentTimeMillis() % 60_000);
+        }
+    };
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -44,37 +68,8 @@ public class MainActivity extends AppCompatActivity {
         InsetsUtils.aplicar(this);
 
         NotificacaoUtils.criarCanal(this);
-        if (Build.VERSION.SDK_INT >= 33
-                && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)
-                != PackageManager.PERMISSION_GRANTED) {
-            requestPermissions(
-                    new String[]{Manifest.permission.POST_NOTIFICATIONS},
-                    701
-            );
-        }
+        horariosExatos = podeAgendarComPrecisao();
         AgendadorNotificacoes.reagendarTodos(this);
-        if (Build.VERSION.SDK_INT >= 31) {
-            android.app.AlarmManager alarmManager =
-                    getSystemService(android.app.AlarmManager.class);
-
-            if (alarmManager != null && !alarmManager.canScheduleExactAlarms()) {
-                new androidx.appcompat.app.AlertDialog.Builder(this)
-                        .setTitle("Permitir horários precisos")
-                        .setMessage("Essa autorização ajuda o Android a entregar os lembretes mais perto do horário programado.")
-                        .setNegativeButton("Depois", null)
-                        .setPositiveButton("Abrir configurações", (dialog, which) -> {
-                            try {
-                                startActivity(new Intent(
-                                        android.provider.Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,
-                                        android.net.Uri.parse("package:" + getPackageName())
-                                ));
-                            } catch (Exception ignored) {
-                                // Alguns fabricantes não disponibilizam essa tela específica.
-                            }
-                        })
-                        .show();
-            }
-        }
 
         listaMedicamentos = findViewById(R.id.listaMedicamentos);
         txtTotalMedicamentos = findViewById(R.id.txtTotalMedicamentos);
@@ -83,58 +78,9 @@ public class MainActivity extends AppCompatActivity {
         txtPendentesHoje = findViewById(R.id.txtPendentesHoje);
         txtProximoLembrete = findViewById(R.id.txtProximoLembrete);
 
-        TextView txtSaudacao = findViewById(R.id.txtSaudacao);
-        TextView txtDataAtual = findViewById(R.id.txtDataAtual);
-        atualizarCabecalho(txtSaudacao, txtDataAtual);
-
         AppDatabase db = AppDatabase.getInstance(this);
-
-        // Garante os registros de hoje e atualiza doses cujo horário já passou.
-        RegistroDoseRepository dosesRepository = new RegistroDoseRepository(db);
-        long agora = System.currentTimeMillis();
-        dosesRepository.gerarDosesDoDia(agora, quantidadeGerada ->
-                dosesRepository.marcarAtrasadasComoPerdidas(
-                        System.currentTimeMillis(), null
-                )
-        );
-
-        // LiveData atualiza a tela automaticamente quando o banco muda.
+        dosesRepository = new RegistroDoseRepository(db);
         db.medicamentoDao().listarTodos().observe(this, this::mostrarMedicamentos);
-
-        Calendar inicio = Calendar.getInstance();
-        inicio.set(Calendar.HOUR_OF_DAY, 0);
-        inicio.set(Calendar.MINUTE, 0);
-        inicio.set(Calendar.SECOND, 0);
-        inicio.set(Calendar.MILLISECOND, 0);
-        long inicioDia = inicio.getTimeInMillis();
-
-        Calendar fim = (Calendar) inicio.clone();
-        fim.add(Calendar.DAY_OF_MONTH, 1);
-        long fimDia = fim.getTimeInMillis();
-
-        db.registroDoseDao()
-                .contarPorStatusNoPeriodo(StatusDose.TOMADO, inicioDia, fimDia)
-                .observe(this, quantidade -> txtTomadosHoje.setText(
-                        String.valueOf(quantidade == null ? 0 : quantidade)));
-
-        db.registroDoseDao()
-                .contarPorStatusNoPeriodo(StatusDose.PENDENTE, inicioDia, fimDia)
-                .observe(this, quantidade -> txtPendentesHoje.setText(
-                        String.valueOf(quantidade == null ? 0 : quantidade)));
-
-        db.registroDoseDao().proximaDosePendente(System.currentTimeMillis())
-                .observe(this, proximaDose -> {
-                    // A exibição completa do próximo lembrete depende da associação
-                    // entre dose, medicamento e horário, que será implementada na etapa de agenda.
-                    if (proximaDose == null) {
-                        txtProximoLembrete.setText(
-                                "Nenhum lembrete programado. Configure os horários dos medicamentos.");
-                    } else {
-                        String horario = new SimpleDateFormat("HH:mm", Locale.getDefault())
-                                .format(proximaDose.getDataHoraProgramada());
-                        txtProximoLembrete.setText("Próxima dose programada para " + horario);
-                    }
-                });
 
         findViewById(R.id.menuMedicamentos).setOnClickListener(view ->
                 startActivity(new Intent(this, MeusMedicamentosActivity.class)));
@@ -151,16 +97,116 @@ public class MainActivity extends AppCompatActivity {
     @Override
     protected void onResume() {
         super.onResume();
-
-        // Ao voltar das configurações, refaz os alarmes com a permissão recém-concedida.
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            android.app.AlarmManager alarmManager =
-                    getSystemService(android.app.AlarmManager.class);
-
-            if (alarmManager != null && alarmManager.canScheduleExactAlarms()) {
-                AgendadorNotificacoes.reagendarTodos(this);
-            }
+        boolean precisaoAtual = podeAgendarComPrecisao();
+        if (precisaoAtual != horariosExatos) {
+            horariosExatos = precisaoAtual;
+            AgendadorNotificacoes.reagendarTodos(this);
         }
+        atualizarPermissoes();
+        atualizarRelogio.run();
+    }
+
+    @Override
+    protected void onPause() {
+        relogio.removeCallbacks(atualizarRelogio);
+        super.onPause();
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int codigo, String[] permissoes, int[] resultados) {
+        super.onRequestPermissionsResult(codigo, permissoes, resultados);
+        atualizarPermissoes();
+    }
+
+    private boolean podeAgendarComPrecisao() {
+        return Build.VERSION.SDK_INT < Build.VERSION_CODES.S
+                || getSystemService(AlarmManager.class).canScheduleExactAlarms();
+    }
+
+    private void atualizarPermissoes() {
+        Button botao = findViewById(R.id.btnPermissoesLembrete);
+        String acao;
+        if (!NotificacaoUtils.lembretesHabilitados(this)) {
+            botao.setText("Ativar notificações de medicamentos");
+            acao = Settings.ACTION_APP_NOTIFICATION_SETTINGS;
+        } else if (!horariosExatos) {
+            botao.setText("Permitir alarmes em horários exatos");
+            acao = Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM;
+        } else if (Build.VERSION.SDK_INT >= 34
+                && !getSystemService(NotificationManager.class).canUseFullScreenIntent()) {
+            botao.setText("Permitir aviso na tela bloqueada");
+            acao = Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT;
+        } else {
+            botao.setVisibility(View.GONE);
+            return;
+        }
+        botao.setVisibility(View.VISIBLE);
+        botao.setOnClickListener(view -> {
+            if (Settings.ACTION_APP_NOTIFICATION_SETTINGS.equals(acao)
+                    && Build.VERSION.SDK_INT >= 33
+                    && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)
+                            != PackageManager.PERMISSION_GRANTED
+                    && !getPreferences(MODE_PRIVATE).getBoolean("notificacoes_solicitadas", false)) {
+                getPreferences(MODE_PRIVATE).edit().putBoolean("notificacoes_solicitadas", true).apply();
+                requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 701);
+                return;
+            }
+            Intent destino = new Intent(acao);
+            if (Settings.ACTION_APP_NOTIFICATION_SETTINGS.equals(acao)) {
+                if (Build.VERSION.SDK_INT >= 26) {
+                    destino.putExtra(Settings.EXTRA_APP_PACKAGE, getPackageName());
+                    if (NotificationManagerCompat.from(this).areNotificationsEnabled()) {
+                        destino.setAction(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS);
+                        destino.putExtra(Settings.EXTRA_CHANNEL_ID, NotificacaoUtils.CHANNEL_ID);
+                    }
+                } else {
+                    destino.setAction(Settings.ACTION_APPLICATION_DETAILS_SETTINGS);
+                    destino.setData(Uri.fromParts("package", getPackageName(), null));
+                }
+            } else {
+                destino.setData(Uri.fromParts("package", getPackageName(), null));
+            }
+            try {
+                startActivity(destino);
+            } catch (android.content.ActivityNotFoundException erro) {
+                startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                        Uri.fromParts("package", getPackageName(), null)));
+            }
+        });
+    }
+
+    private void atualizarPainel() {
+        long agora = System.currentTimeMillis();
+        long dia = GeradorDeDoses.inicioDoDia(agora);
+        if (dia != diaObservado) {
+            diaObservado = dia;
+            atualizarCabecalho(findViewById(R.id.txtSaudacao), findViewById(R.id.txtDataAtual));
+            if (tomadasHoje != null) {
+                tomadasHoje.removeObservers(this);
+                pendentesHoje.removeObservers(this);
+            }
+            tomadasHoje = dosesRepository.tomadasNoDia(dia);
+            pendentesHoje = dosesRepository.pendentesNoDia(dia);
+            tomadasHoje.observe(this, total -> txtTomadosHoje.setText(String.valueOf(total)));
+            pendentesHoje.observe(this, total -> txtPendentesHoje.setText(String.valueOf(total)));
+            dosesRepository.gerarDosesDoDia(agora, quantidade ->
+                    dosesRepository.marcarAtrasadasComoPerdidas(System.currentTimeMillis(), null));
+        } else {
+            dosesRepository.marcarAtrasadasComoPerdidas(agora, null);
+        }
+        if (proximaDose != null) {
+            proximaDose.removeObservers(this);
+        }
+        proximaDose = dosesRepository.proximaDose(agora);
+        proximaDose.observe(this, dose -> {
+            if (dose == null) {
+                txtProximoLembrete.setText("Nenhuma dose pendente programada para hoje.");
+            } else {
+                String horario = new SimpleDateFormat("HH:mm", Locale.getDefault())
+                        .format(dose.getDataHoraProgramada());
+                txtProximoLembrete.setText("Próxima dose programada para " + horario);
+            }
+        });
     }
 
     private void mostrarMedicamentos(List<Medicamento> medicamentos) {

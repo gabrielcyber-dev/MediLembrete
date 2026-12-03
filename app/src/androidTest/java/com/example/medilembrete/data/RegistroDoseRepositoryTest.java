@@ -58,7 +58,7 @@ public class RegistroDoseRepositoryTest {
         registroDoseDao = db.registroDoseDao();
         repository = new RegistroDoseRepository(db);
 
-        hoje = System.currentTimeMillis();
+        hoje = GeradorDeDoses.inicioDoDia(System.currentTimeMillis());
         umDia = TimeUnit.DAYS.toMillis(1);
     }
 
@@ -196,6 +196,22 @@ public class RegistroDoseRepositoryTest {
         assertTrue(mudou);
         assertEquals(1, (int) LiveDataTestUtil.getOrAwaitValue(repository.tomadasNoDia(hoje)));
         assertEquals(1, (int) LiveDataTestUtil.getOrAwaitValue(repository.pendentesNoDia(hoje)));
+    }
+
+    @Test
+    public void marcarComoTomada_confirmaUmaDosePerdidaSemTrocarSeuHorario()
+            throws InterruptedException {
+        long id = medicamentoComHorarios("Teste", null, "08:00");
+        long planejado = GeradorDeDoses.instanteDaDose(hoje, "08:00");
+        long confirmado = GeradorDeDoses.instanteDaDose(hoje, "12:00");
+        long registro = registroDoseDao.inserir(new RegistroDose(id, planejado, null, StatusDose.PERDIDO));
+
+        assertTrue(marcarTomada(registro, confirmado));
+
+        RegistroDose dose = registroDoseDao.buscarDoseNoInstante(id, planejado);
+        assertEquals(StatusDose.TOMADO, dose.getStatus());
+        assertEquals(Long.valueOf(confirmado), dose.getDataHoraRegistro());
+        assertEquals(1, LiveDataTestUtil.getOrAwaitValue(repository.historicoDoMedicamento(id)).size());
     }
 
     @Test

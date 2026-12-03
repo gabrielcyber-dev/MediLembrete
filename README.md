@@ -20,11 +20,11 @@ Facilitar o registro de medicamentos, a visualização dos horários e o acompan
 - Lista de medicamentos e tela de detalhes.
 - Edição e exclusão de medicamentos.
 - Persistência local dos dados com Room e SQLite.
-- Registro do histórico de doses.
-- Lembretes de alta prioridade com ações para marcar como tomado ou adiar por cinco minutos.
+- Histórico com horário previsto, confirmação e opção de registrar uma dose perdida como tomada.
+- Lembretes com toque e vibração, ações para confirmar ou adiar por cinco minutos e abertura do detalhe pela notificação.
 - Reagendamento de lembretes após a reinicialização do aparelho.
 
-A aparência do aviso flutuante depende da versão do Android, do fabricante e das configurações de notificações do dispositivo. O usuário precisa conceder as permissões solicitadas pelo sistema para receber os avisos e permitir horários exatos quando essa opção estiver disponível.
+O Android controla o aviso flutuante do sistema. No cartão do app, deslize para o lado para silenciar o toque ou para cima para ocultar o cartão. Remover a notificação encerra o toque e a vibração. Em versões com permissão de tela cheia, autorize o aviso na tela bloqueada pelo atalho da tela inicial. Remover o app dos recentes permite que os alarmes agendados continuem. Ao usar “Forçar parada” nas configurações, reabra o app para reativá-los.
 
 ## Tecnologias
 

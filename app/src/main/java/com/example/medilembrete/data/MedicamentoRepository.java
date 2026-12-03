@@ -4,6 +4,8 @@ import androidx.annotation.NonNull;
 
 import com.example.medilembrete.data.entity.Horario;
 import com.example.medilembrete.data.entity.Medicamento;
+import com.example.medilembrete.data.entity.RegistroDose;
+import com.example.medilembrete.data.entity.StatusDose;
 
 import java.util.List;
 
@@ -42,6 +44,7 @@ public class MedicamentoRepository {
                 for (String horario : horarios) {
                     database.horarioDao().inserir(new Horario(novoId[0], horario));
                 }
+                atualizarDosesDeHoje(medicamento, novoId[0], horarios);
             });
 
             if (callback != null) {
@@ -72,12 +75,39 @@ public class MedicamentoRepository {
                             new Horario(medicamento.getId(), horario)
                     );
                 }
+                removerPendentesObsoletas(database, medicamento, horarios);
+                atualizarDosesDeHoje(medicamento, medicamento.getId(), horarios);
             });
 
             if (callback != null) {
                 callback.aoConcluir(medicamento.getId());
             }
         });
+    }
+
+    static void removerPendentesObsoletas(
+            AppDatabase database, Medicamento medicamento, List<String> horarios
+    ) {
+        for (RegistroDose dose : database.registroDoseDao()
+                .pendentesDoMedicamento(medicamento.getId())) {
+            long instante = dose.getDataHoraProgramada();
+            if (!GeradorDeDoses.tratamentoAtivoEm(
+                    medicamento.getDataInicio(), medicamento.getDataFim(), instante)
+                    || !GeradorDeDoses.instantesDoDia(instante, horarios).contains(instante)) {
+                database.registroDoseDao().excluirPendente(dose.getId());
+            }
+        }
+    }
+
+    private void atualizarDosesDeHoje(Medicamento medicamento, long id, List<String> horarios) {
+        long agora = System.currentTimeMillis();
+        for (long instante : GeradorDeDoses.instantesDoDia(agora, horarios)) {
+            if (instante >= agora && GeradorDeDoses.tratamentoAtivoEm(
+                    medicamento.getDataInicio(), medicamento.getDataFim(), instante)) {
+                database.registroDoseDao().inserirSeNaoExistir(
+                        new RegistroDose(id, instante, null, StatusDose.PENDENTE));
+            }
+        }
     }
 
     private void validar(Medicamento medicamento, List<String> horarios) {
@@ -91,5 +121,6 @@ public class MedicamentoRepository {
         if (horarios == null || horarios.isEmpty()) {
             throw new IllegalArgumentException("Selecione um horário inicial.");
         }
+        GeradorDeDoses.instantesDoDia(medicamento.getDataInicio(), horarios);
     }
 }

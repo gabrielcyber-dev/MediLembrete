@@ -1,6 +1,9 @@
 package com.example.medilembrete;
 
 import android.app.Activity;
+import android.app.KeyguardManager;
+import android.view.GestureDetector;
+import android.view.MotionEvent;
 import android.content.Intent;
 import android.graphics.Color;
 import android.graphics.Typeface;
@@ -22,6 +25,9 @@ import android.widget.TextView;
  */
 public class AlarmeActivity extends Activity {
 
+    static final String ACAO_CARTAO = "com.example.medilembrete.CARTAO_ALARME";
+
+    private GestureDetector gestosDoCartao;
     private long medicamentoId;
     private long instanteProgramado;
     private String horario;
@@ -30,12 +36,28 @@ public class AlarmeActivity extends Activity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
 
-        prepararJanela();
+        mostrar(getIntent());
+    }
 
-        Intent dados = getIntent();
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        mostrar(intent);
+    }
+
+    private void mostrar(Intent dados) {
+        boolean cartao = ACAO_CARTAO.equals(dados.getAction());
+        prepararJanela(cartao);
         medicamentoId = dados.getLongExtra("medicamento_id", -1);
         instanteProgramado = dados.getLongExtra("instante", System.currentTimeMillis());
         horario = dados.getStringExtra("horario");
+
+        gestosDoCartao = null;
+        if (cartao) {
+            mostrarCartao();
+            return;
+        }
 
         String nome = valorOuPadrao(dados.getStringExtra("nome"), "Seu medicamento");
         String forma = valorOuPadrao(dados.getStringExtra("forma"), "Medicamento");
@@ -47,17 +69,110 @@ public class AlarmeActivity extends Activity {
         InsetsUtils.aplicar(this);
     }
 
-    private void prepararJanela() {
+    private void prepararJanela(boolean cartao) {
         Window window = getWindow();
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
-            setShowWhenLocked(true);
-            setTurnScreenOn(true);
+            setShowWhenLocked(cartao);
+            setTurnScreenOn(cartao);
+        } else if (cartao) {
+            window.addFlags(WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED
+                    | WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON);
+        } else {
+            window.clearFlags(WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED
+                    | WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON);
         }
 
         window.setStatusBarColor(Color.rgb(20, 57, 139));
         window.setNavigationBarColor(Color.rgb(20, 57, 139));
+    }
+
+    private void mostrarCartao() {
+        LinearLayout raiz = new LinearLayout(this);
+        raiz.setOrientation(LinearLayout.VERTICAL);
+        raiz.setPadding(dp(24), dp(24), dp(24), dp(24));
+        raiz.setBackgroundColor(Color.rgb(240, 244, 255));
+        raiz.addView(texto("Hora do medicamento", 26, Color.rgb(31, 41, 70), Typeface.BOLD));
+        raiz.addView(texto("Deslize para o lado para silenciar o toque ou para cima para ocultar.",
+                16, Color.rgb(75, 85, 110), Typeface.NORMAL));
+
+        Button abrir = botao("Abrir lembrete", Color.rgb(26, 79, 191));
+        raiz.addView(abrir);
+        abrir.setOnClickListener(view -> abrirDetalhes());
+
+        Button silenciar = new Button(this);
+        silenciar.setText("Silenciar toque");
+        raiz.addView(silenciar);
+        silenciar.setOnClickListener(view -> silenciarCartao());
+
+        Button ocultar = new Button(this);
+        ocultar.setText("Ocultar");
+        raiz.addView(ocultar);
+        ocultar.setOnClickListener(view -> finish());
+
+        gestosDoCartao = new GestureDetector(this, new GestureDetector.SimpleOnGestureListener() {
+            @Override
+            public boolean onDown(MotionEvent evento) {
+                return true;
+            }
+
+            @Override
+            public boolean onFling(MotionEvent inicio, MotionEvent fim, float vx, float vy) {
+                if (inicio == null) {
+                    return false;
+                }
+                float dx = fim.getX() - inicio.getX();
+                float dy = fim.getY() - inicio.getY();
+                if (Math.abs(dx) > Math.abs(dy) && Math.abs(dx) > dp(64)) {
+                    silenciarCartao();
+                    return true;
+                }
+                if (-dy > dp(64) && Math.abs(dy) > Math.abs(dx)) {
+                    finish();
+                    return true;
+                }
+                return false;
+            }
+        });
+        ScrollView conteudo = new ScrollView(this);
+        conteudo.addView(raiz);
+        setContentView(conteudo);
+        InsetsUtils.aplicar(this);
+    }
+
+    @Override
+    public boolean dispatchTouchEvent(MotionEvent evento) {
+        if (gestosDoCartao != null && gestosDoCartao.onTouchEvent(evento)
+                && evento.getActionMasked() == MotionEvent.ACTION_UP) {
+            return true;
+        }
+        return super.dispatchTouchEvent(evento);
+    }
+
+    private void silenciarCartao() {
+        AlarmeService.silenciar(LembreteReceiver.gerarIdNotificacao(medicamentoId, horario));
+        finish();
+    }
+
+    private void abrirDetalhes() {
+        KeyguardManager bloqueio = getSystemService(KeyguardManager.class);
+        Intent detalhes = new Intent(getIntent()).setAction(null);
+        if (!bloqueio.isKeyguardLocked()) {
+            setIntent(detalhes);
+            mostrar(detalhes);
+        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            bloqueio.requestDismissKeyguard(this, new KeyguardManager.KeyguardDismissCallback() {
+                @Override
+                public void onDismissSucceeded() {
+                    setIntent(detalhes);
+                    mostrar(detalhes);
+                }
+            });
+        } else {
+            startActivity(detalhes);
+            finish();
+        }
     }
 
     private View criarConteudo(
