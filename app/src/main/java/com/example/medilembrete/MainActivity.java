@@ -98,14 +98,11 @@ public class MainActivity extends AppCompatActivity {
 
         AppDatabase db = AppDatabase.getInstance(this);
 
-        // Garante os registros de hoje e atualiza doses cujo horário já passou.
+        // Gera a agenda do dia sem transformar automaticamente doses antigas em perdidas.
+        // A dose só muda para PERDIDO quando o usuário remove explicitamente o aviso da central.
         RegistroDoseRepository dosesRepository = new RegistroDoseRepository(db);
         long agora = System.currentTimeMillis();
-        dosesRepository.gerarDosesDoDia(agora, quantidadeGerada ->
-                dosesRepository.marcarAtrasadasComoPerdidas(
-                        System.currentTimeMillis(), null
-                )
-        );
+        dosesRepository.gerarDosesDoDia(agora, null);
 
         // LiveData atualiza a tela automaticamente quando o banco muda.
         db.medicamentoDao().listarTodos().observe(this, this::mostrarMedicamentos);
