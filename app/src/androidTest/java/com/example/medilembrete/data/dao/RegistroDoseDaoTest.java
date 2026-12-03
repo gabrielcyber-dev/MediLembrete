@@ -290,7 +290,7 @@ public class RegistroDoseDaoTest {
 
         int alteradas = registroDoseDao.marcarComoTomada(id, hojeAs(9));
 
-        // tomar atrasado ainda e melhor que nao tomar: a dose sai de PERDIDO
+        // permite registrar a dose como tomada quando a pessoa confirma que a tomou.
         assertEquals(1, alteradas);
         assertEquals(StatusDose.TOMADO, registroDoseDao.buscarDoseNoInstante(medicamentoId, hojeAs(8)).getStatus());
     }
