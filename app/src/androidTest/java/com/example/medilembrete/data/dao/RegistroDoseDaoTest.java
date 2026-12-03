@@ -262,7 +262,7 @@ public class RegistroDoseDaoTest {
         int alteradas = registroDoseDao.marcarComoTomada(id, instanteDoRegistro);
 
         assertEquals(1, alteradas);
-        RegistroDose atualizada = registroDoseDao.buscarPorIdSync(id);
+        RegistroDose atualizada = registroDoseDao.buscarDoseNoInstante(medicamentoId, hojeAs(8));
         assertEquals(StatusDose.TOMADO, atualizada.getStatus());
         assertEquals(Long.valueOf(instanteDoRegistro), atualizada.getDataHoraRegistro());
     }
@@ -279,7 +279,7 @@ public class RegistroDoseDaoTest {
 
         assertEquals("nao deve regravar a hora de uma dose ja tomada", 0, alteradas);
         assertEquals(Long.valueOf(primeiroRegistro),
-                registroDoseDao.buscarPorIdSync(id).getDataHoraRegistro());
+                registroDoseDao.buscarDoseNoInstante(medicamentoId, hojeAs(8)).getDataHoraRegistro());
     }
 
     @Test
@@ -292,7 +292,7 @@ public class RegistroDoseDaoTest {
 
         // tomar atrasado ainda e melhor que nao tomar: a dose sai de PERDIDO
         assertEquals(1, alteradas);
-        assertEquals(StatusDose.TOMADO, registroDoseDao.buscarPorIdSync(id).getStatus());
+        assertEquals(StatusDose.TOMADO, registroDoseDao.buscarDoseNoInstante(medicamentoId, hojeAs(8)).getStatus());
     }
 
     @Test
