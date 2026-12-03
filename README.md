@@ -1,213 +1,155 @@
 # MedLembrete
 
-Aplicativo Android desenvolvido como Projeto Integrador acadêmico. O objetivo é ajudar pessoas a organizar medicamentos, acompanhar horários e registrar doses.
+Aplicativo Android para organização de medicamentos e lembretes de horários. O projeto foi desenvolvido no contexto de um trabalho acadêmico e também é documentado como projeto de portfólio.
 
-> **Status:** em desenvolvimento. A camada de dados com Room já está integrada à `master`. A integração da interface XML mais recente está em revisão no [Pull Request #7](https://github.com/gabrielcyber-dev/MediLembrete/pull/7) e ainda precisa de resolução de conflitos e validação no Android antes de entrar na versão principal.
+O MedLembrete busca ajudar pessoas que precisam manter uma rotina de medicamentos, com atenção especial à clareza das informações, à acessibilidade e à facilidade de uso por pessoas idosas.
+
+> **Importante:** o aplicativo é uma ferramenta de organização e lembrete. Ele não prescreve medicamentos, não calcula doses e não substitui a orientação de profissionais de saúde.
 
 ## Objetivo
 
-O MedLembrete busca centralizar informações de medicamentos e apoiar a rotina de tratamento com cadastro, horários programados e acompanhamento das doses.
+Facilitar o registro de medicamentos, a visualização dos horários e o acompanhamento das doses programadas em um único aplicativo.
 
-**Aviso:** o aplicativo é uma ferramenta de organização e não substitui orientação de médicos, farmacêuticos ou outros profissionais de saúde. Não utilize o aplicativo para alterar doses ou tratamentos por conta própria.
+## Funcionalidades
 
-## Funcionalidades e andamento
+- Cadastro de medicamentos com nome, dosagem, forma farmacêutica e observações.
+- Identificação visual por cor.
+- Configuração de horário inicial, frequência e duração do tratamento.
+- Prévia dos horários calculados a partir da frequência selecionada.
+- Suporte a formas como comprimido, cápsula, líquido, loção, spray e injeção.
+- Lista de medicamentos e tela de detalhes.
+- Edição e exclusão de medicamentos.
+- Persistência local dos dados com Room e SQLite.
+- Registro do histórico de doses.
+- Lembretes de alta prioridade com ações para marcar como tomado ou adiar por cinco minutos.
+- Reagendamento de lembretes após a reinicialização do aparelho.
 
-| Funcionalidade | Situação |
-| --- | --- |
-| Estrutura Android e navegação inicial | Implementação existente na branch principal |
-| Persistência local com Room/SQLite | Integrada à `master` |
-| Cadastro e validação de medicamentos | Camada de dados integrada; interface em evolução |
-| Horários associados aos medicamentos | Modelados na camada Room |
-| Registro de doses e estados (pendente, tomado, perdido) | Estrutura e consultas disponíveis na camada de dados |
-| Listagem, detalhes, edição e exclusão com a interface refinada | Em integração no [PR #7](https://github.com/gabrielcyber-dev/MediLembrete/pull/7) |
-| Notificações e lembretes Android | Ainda precisam de implementação/validação integrada |
-| Testes em dispositivo físico | Necessários após a integração da interface |
-
-A tabela descreve o estado conhecido do desenvolvimento. Um recurso modelado no banco não significa, por si só, que já esteja disponível em uma tela ou funcionando como notificação no aparelho.
+A aparência do aviso flutuante depende da versão do Android, do fabricante e das configurações de notificações do dispositivo. O usuário precisa conceder as permissões solicitadas pelo sistema para receber os avisos e permitir horários exatos quando essa opção estiver disponível.
 
 ## Tecnologias
 
-- **Java** — lógica da aplicação.
-- **XML** — layouts e recursos visuais Android.
-- **Android SDK** — plataforma de desenvolvimento.
-- **Gradle** — compilação, dependências e execução de testes.
-- **Room** — camada de persistência sobre SQLite.
-- **SQLite** — banco de dados local.
-- **LiveData** — observação de dados e atualização das telas.
-- **JUnit / AndroidX Test** — testes unitários e instrumentados.
-- **Git e GitHub** — versionamento, branches e revisão por Pull Requests.
-
-## Requisitos para executar
-
-- JDK 17;
-- Android SDK configurado;
-- Git;
-- Android Studio ou outro ambiente com as ferramentas Android configuradas;
-- Emulador Android ou dispositivo físico com depuração USB habilitada para testes instrumentados.
-
-O projeto pode ser editado no VS Code, desde que o JDK, o Android SDK e as ferramentas de build estejam configurados corretamente.
-
-## Como baixar e compilar
-
-Clone o repositório:
-
-```bash
-git clone https://github.com/gabrielcyber-dev/MediLembrete.git
-cd MediLembrete
-```
-
-Confira a versão do Java:
-
-```bash
-java -version
-```
-
-Compile no Linux/macOS:
-
-```bash
-chmod +x gradlew
-./gradlew clean assembleDebug
-```
-
-No Windows:
-
-```bat
-gradlew.bat clean assembleDebug
-```
-
-Se a compilação terminar com sucesso, o APK de depuração normalmente estará em:
-
-```text
-app/build/outputs/apk/debug/app-debug.apk
-```
-
-## Testes
-
-Testes unitários:
-
-```bash
-./gradlew testDebugUnitTest
-```
-
-Testes instrumentados (exigem emulador ou dispositivo conectado):
-
-```bash
-./gradlew connectedDebugAndroidTest
-```
-
-No Windows, substitua `./gradlew` por `gradlew.bat`.
-
-Execute novamente os testes depois de integrar alterações. Resultados de uma branch ou execução anterior não garantem que o código atual esteja compilando.
-
-## Organização da camada de dados
-
-A arquitetura separa a interface, as regras de acesso aos dados e o armazenamento:
-
-```text
-Activity / interface XML
-        |
-        v
-   Repository
-        |
-        v
-       DAO
-        |
-        v
-   Room / SQLite
-```
-
-Principais componentes da camada de dados:
-
-| Componente | Responsabilidade |
+| Tecnologia | Utilização |
 | --- | --- |
-| `data/AppDatabase.java` | Configuração do banco Room |
-| `data/Converters.java` | Conversões de tipos usadas pelo Room |
-| `data/MedicamentoRepository.java` | Operações de acesso e atualização de medicamentos |
-| `data/entity/` | Entidades persistidas: medicamento, horário e registro de dose |
-| `data/dao/` | Consultas e operações do banco |
-| `data/MedicamentoValidator.java` | Validações dos dados de medicamento |
-| `docs/MODELAGEM.md` | Documentação da modelagem de dados |
+| Java | Lógica e regras da aplicação |
+| XML | Construção das interfaces Android |
+| Android SDK | Recursos nativos, notificações e alarmes |
+| Room | Camada de persistência local |
+| SQLite | Banco de dados local |
+| LiveData | Observação de alterações nos dados |
+| Gradle | Configuração e compilação |
+| Git e GitHub | Versionamento e colaboração |
 
-O banco organiza os dados em três entidades principais:
+## Arquitetura e organização
 
-- **Medicamento:** informações do medicamento e do tratamento.
-- **Horario:** horários associados a cada medicamento.
-- **RegistroDose:** ocorrência programada de uma dose e seu estado, como pendente, tomada ou perdida.
-
-Os acessos ao banco devem ocorrer fora da thread principal para evitar travamentos na interface.
-
-## Estrutura geral do projeto
+O código está organizado por responsabilidade:
 
 ```text
-MediLembrete/
-├── app/
-│   └── src/
-│       ├── main/
-│       │   ├── java/com/example/medilembrete/
-│       │   │   └── data/
-│       │   │       ├── dao/
-│       │   │       ├── entity/
-│       │   │       ├── AppDatabase.java
-│       │   │       ├── Converters.java
-│       │   │       └── MedicamentoRepository.java
-│       │   └── res/
-│       │       ├── drawable/
-│       │       ├── layout/
-│       │       └── values/
-│       ├── test/
-│       └── androidTest/
-├── docs/
-│   └── MODELAGEM.md
-├── gradle/
-├── build.gradle
-├── settings.gradle
-├── gradlew
-└── README.md
+app/src/main/
+├── AndroidManifest.xml
+├── java/com/example/medilembrete/
+│   ├── MainActivity.java
+│   ├── CadastroMedicamentoActivity.java
+│   ├── DetalheMedicamentoActivity.java
+│   ├── MeusMedicamentosActivity.java
+│   ├── HistoricoActivity.java
+│   ├── AlarmeActivity.java
+│   ├── LembreteReceiver.java
+│   ├── AgendadorNotificacoes.java
+│   ├── AgendadorNotificacaoProxima.java
+│   ├── NotificacaoUtils.java
+│   ├── BootReceiver.java
+│   ├── InsetsUtils.java
+│   └── data/
+│       ├── AppDatabase.java
+│       ├── Converters.java
+│       ├── GeradorDeDoses.java
+│       ├── MedicamentoRepository.java
+│       ├── MedicamentoValidator.java
+│       ├── RegistroDoseRepository.java
+│       ├── dao/
+│       └── entity/
+└── res/
+    ├── drawable/
+    ├── layout/
+    └── values/
 ```
 
-A estrutura pode evoluir conforme a integração das telas e das funcionalidades.
+### Camadas principais
 
-## Fluxo esperado de cadastro
+- **Interface:** Activities e layouts XML apresentam os dados e recebem as ações da pessoa usuária.
+- **Repositórios:** concentram operações que envolvem mais de um DAO e transações.
+- **DAOs:** definem as consultas e operações de persistência do Room.
+- **Entidades:** representam as tabelas de medicamentos, horários e registros de doses.
+- **Agendamento:** classes responsáveis por programar os lembretes e reagendá-los quando necessário.
 
-1. A pessoa informa os dados do medicamento na tela.
-2. A interface valida os campos obrigatórios.
-3. A Activity encaminha a operação ao repositório.
-4. O repositório utiliza os DAOs para persistir os dados no Room.
-5. As telas observam os dados e apresentam a lista atualizada.
+## Banco de dados
 
-## Cuidados com o banco durante o desenvolvimento
+O banco local é gerenciado pelo Room. As principais entidades são:
 
-A configuração atual do Room utiliza uma estratégia de migração destrutiva enquanto o esquema está em desenvolvimento. Isso facilita testes quando a estrutura muda, mas pode apagar dados locais ao atualizar o banco. Antes de distribuir o aplicativo para uso real, essa estratégia deve ser substituída por migrações versionadas e testadas.
+| Entidade | Responsabilidade |
+| --- | --- |
+| `Medicamento` | Armazena os dados e as configurações do medicamento |
+| `Horario` | Armazena os horários associados a cada medicamento |
+| `RegistroDose` | Registra a dose programada, seu status e quando foi confirmada |
 
-## Git e fluxo de contribuição
+O relacionamento entre horários/registros e medicamentos utiliza chave estrangeira. A exclusão de um medicamento remove os registros dependentes por meio de exclusão em cascata.
 
-O desenvolvimento é organizado em branches. Faça alterações em uma branch específica da tarefa, compile e teste antes de abrir um Pull Request para revisão.
+Mais detalhes sobre a modelagem estão em [docs/MODELAGEM.md](docs/MODELAGEM.md).
 
-Exemplos de mensagens de commit:
+## Como executar
 
-```text
-feat: adiciona cadastro de medicamento
-fix: corrige validação da duração
-refactor: separa acesso ao banco da Activity
-test: adiciona testes para o repositório
-docs: atualiza documentação do projeto
-```
+1. Instale o Android Studio.
+2. Clone o repositório:
 
-Evite alterações diretas na `master` e nunca utilize force-push nela. Em caso de divergência entre branches, compare os históricos e resolva os conflitos antes de integrar.
+   ```bash
+   git clone https://github.com/gabrielcyber-dev/MediLembrete.git
+   ```
 
-## Próximas etapas
+3. Abra a pasta do projeto no Android Studio.
+4. Aguarde a sincronização do Gradle.
+5. Conecte um dispositivo Android ou inicie um emulador.
+6. Execute a configuração `app`.
 
-1. Resolver os conflitos entre a interface refinada e a camada Room no [PR #7](https://github.com/gabrielcyber-dev/MediLembrete/pull/7).
-2. Compilar e executar os testes unitários e instrumentados após a resolução.
-3. Validar cadastro, edição, exclusão e listagem em dispositivo Android.
-4. Implementar e testar os lembretes/notificações.
-5. Corrigir ajustes de acessibilidade e comportamento com as barras do sistema.
-6. Substituir a migração destrutiva do Room por migrações versionadas antes de uma distribuição real.
+O projeto utiliza `minSdk 23` e foi configurado para compilar com `compileSdk 35`. O comportamento de notificações e alarmes deve ser validado no dispositivo de destino, pois permissões e restrições variam conforme a versão do Android e o fabricante.
 
-## Equipe
+## Permissões e lembretes
 
-Projeto acadêmico desenvolvido como Projeto Integrador. As contribuições são organizadas por branches e Pull Requests no GitHub.
+O aplicativo utiliza permissões Android para:
+
+- Exibir notificações.
+- Vibrar durante o lembrete.
+- Reagendar lembretes após a reinicialização.
+- Solicitar alarmes com horário exato, quando permitido pelo Android.
+
+Para que os lembretes funcionem como esperado, mantenha as notificações habilitadas e conceda a autorização de alarmes exatos nas configurações do aparelho, caso o sistema solicite.
+
+## Diretrizes de código
+
+O projeto adota as seguintes convenções:
+
+- Java com indentação de 4 espaços e nomes em `camelCase` para métodos e variáveis.
+- Classes e interfaces em `PascalCase`.
+- Constantes em `UPPER_SNAKE_CASE`.
+- XML indentado em 4 espaços, com atributos organizados e IDs descritivos.
+- Métodos curtos, com uma responsabilidade principal.
+- Comentários para explicar regras de negócio, decisões técnicas e comportamentos que não sejam óbvios.
+- Mensagens de commit no formato `tipo: descrição`, por exemplo `fix: corrige edição de medicamento`.
+
+## Padrão de código
+
+As convenções de formatação e comentários estão documentadas em [docs/GUIA_DE_ESTILO.md](docs/GUIA_DE_ESTILO.md). O repositório também inclui `.editorconfig` para padronizar indentação e finais de linha nos editores compatíveis.
+
+## Contexto do projeto
+
+Projeto acadêmico de desenvolvimento Android, documentado para fins de estudo e portfólio.
+
+## Próximas melhorias
+
+- Ampliar testes automatizados dos fluxos de cadastro, edição, exclusão e agendamento.
+- Validar notificações em diferentes fabricantes e versões do Android.
+- Refinar acessibilidade, escalabilidade de fontes e layouts em diferentes tamanhos de tela.
+- Evoluir o acompanhamento do histórico de doses.
 
 ## Licença
 
-Repositório destinado ao desenvolvimento acadêmico. Consulte a equipe responsável antes de reutilizar ou distribuir o código.
+Projeto desenvolvido para fins acadêmicos e de portfólio.

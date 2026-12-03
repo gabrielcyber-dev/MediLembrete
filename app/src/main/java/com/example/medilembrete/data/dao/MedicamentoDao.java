@@ -11,6 +11,7 @@ import com.example.medilembrete.data.entity.Medicamento;
 
 import java.util.List;
 
+/** Consultas e operações de persistência da tabela de medicamentos. */
 @Dao
 public interface MedicamentoDao {
 
@@ -29,12 +30,14 @@ public interface MedicamentoDao {
     @Query("SELECT * FROM medicamentos WHERE id = :id")
     LiveData<Medicamento> buscarPorId(long id);
 
-    /**
-     * Medicamentos cujo tratamento cobre algum instante do periodo informado.
-     * Versao sincrona: usada na geracao das doses, que roda em background.
-     */
+    /** Consulta síncrona usada por tarefas que já executam fora da thread principal. */
+    @Query("SELECT * FROM medicamentos WHERE id = :id LIMIT 1")
+    Medicamento buscarPorIdSync(long id);
+
+    /** Retorna tratamentos cujo período cruza o intervalo consultado. */
     @Query("SELECT * FROM medicamentos "
-            + "WHERE data_inicio < :fim AND (data_fim IS NULL OR data_fim >= :inicio) "
+            + "WHERE data_inicio < :fim "
+            + "AND (data_fim IS NULL OR data_fim >= :inicio) "
             + "ORDER BY nome ASC")
     List<Medicamento> listarAtivosNoPeriodoSync(long inicio, long fim);
 }

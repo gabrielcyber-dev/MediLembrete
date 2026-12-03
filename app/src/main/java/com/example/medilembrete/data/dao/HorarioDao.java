@@ -11,6 +11,7 @@ import com.example.medilembrete.data.entity.Horario;
 
 import java.util.List;
 
+/** Operações sobre os horários vinculados a cada medicamento. */
 @Dao
 public interface HorarioDao {
 
@@ -23,10 +24,15 @@ public interface HorarioDao {
     @Delete
     void excluir(Horario horario);
 
-    @Query("SELECT * FROM horarios WHERE medicamento_id = :medicamentoId ORDER BY horario ASC")
+    @Query("SELECT * FROM horarios "
+            + "WHERE medicamento_id = :medicamentoId ORDER BY horario ASC")
     LiveData<List<Horario>> listarPorMedicamento(long medicamentoId);
 
-    /** Mesma listagem, em versao sincrona, para usar em background. */
-    @Query("SELECT * FROM horarios WHERE medicamento_id = :medicamentoId ORDER BY horario ASC")
+    /** Consulta síncrona para o agendador, executada em uma thread de trabalho. */
+    @Query("SELECT * FROM horarios "
+            + "WHERE medicamento_id = :medicamentoId ORDER BY horario ASC")
     List<Horario> listarPorMedicamentoSync(long medicamentoId);
+
+    @Query("DELETE FROM horarios WHERE medicamento_id = :medicamentoId")
+    void excluirTodosDoMedicamento(long medicamentoId);
 }
