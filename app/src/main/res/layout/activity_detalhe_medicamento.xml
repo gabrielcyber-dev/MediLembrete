@@ -23,7 +23,7 @@
                 android:paddingEnd="24dp"
                 android:paddingTop="18dp"
                 android:paddingBottom="18dp"
-                android:background="#FF3E00">
+                android:background="#FFF4EF">
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
@@ -35,8 +35,8 @@
                         android:layout_height="40dp"
                         android:text="‹"
                         android:textSize="25sp"
-                        android:textColor="#26345D"
-                        android:backgroundTint="#26345D"
+                        android:textColor="#FFFFFF"
+                        android:backgroundTint="#64748B"
                         android:minWidth="0dp"
                         android:minHeight="0dp"
                         android:padding="0dp"/>
@@ -46,7 +46,7 @@
                         android:layout_weight="1"
                         android:gravity="center"
                         android:text="Detalhes"
-                        android:textColor="#FFFFFF"
+                        android:textColor="#26345D"
                         android:textSize="14sp"/>
                     <View
                         android:layout_width="40dp"
@@ -67,7 +67,7 @@
                             android:layout_height="match_parent"
                             android:gravity="center"
                             android:text="✚"
-                            android:textColor="#FFFFFF"
+                            android:textColor="#C65D3B"
                             android:textSize="25sp"
                             android:textStyle="bold"/>
                     </FrameLayout>
@@ -82,14 +82,14 @@
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
                             android:text="Medicamento"
-                            android:textColor="#FFFFFF"
+                            android:textColor="#26345D"
                             android:textSize="20sp"
                             android:textStyle="bold"/>
                         <TextView
                             android:id="@+id/txtDosagemDetalhe"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:textColor="#FFFFFF"
+                            android:textColor="#26345D"
                             android:textSize="13sp"
                             android:alpha="1"
                             android:layout_marginTop="2dp"/>
@@ -177,7 +177,7 @@
                         android:gravity="center"
                         android:text="▣"
                         android:textSize="18sp"
-                        android:textColor="#6577FF"
+                        android:textColor="#64748B"
                         android:background="@drawable/bg_detail_icon"/>
                     <LinearLayout
                         android:layout_width="0dp"
@@ -215,7 +215,7 @@
                         android:gravity="center"
                         android:text="≡"
                         android:textSize="20sp"
-                        android:textColor="#6577FF"
+                        android:textColor="#64748B"
                         android:background="@drawable/bg_detail_icon"/>
                     <LinearLayout
                         android:layout_width="0dp"
@@ -253,7 +253,7 @@
                         android:gravity="center"
                         android:text="≡"
                         android:textSize="20sp"
-                        android:textColor="#6577FF"
+                        android:textColor="#64748B"
                         android:background="@drawable/bg_detail_icon"/>
                     <LinearLayout
                         android:layout_width="0dp"
