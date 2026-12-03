@@ -3,23 +3,23 @@
     <!-- Paleta oficial de identificação dos medicamentos do MedLembrete -->
     <color
         name="med_identificacao_laranja">
-        #FF3E00
+        #C65D3B
     </color>
     <color
         name="med_identificacao_roxo">
-        #7902E8
+        #7656A6
     </color>
     <color
         name="med_identificacao_ciano">
-        #10F0FF
+        #3D8F91
     </color>
     <color
         name="med_identificacao_verde">
-        #8EEB10
+        #56865C
     </color>
     <color
         name="med_identificacao_laranja_claro">
-        #FF980F
+        #B8792F
     </color>
     <color
         name="launcher_background">
