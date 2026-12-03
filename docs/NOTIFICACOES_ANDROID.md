@@ -13,7 +13,7 @@ O MedLembrete agenda lembretes com o AlarmManager. A entrega e a apresentação 
 
 - Na tela bloqueada, o Android pode ocultar o conteúdo e mostrar a versão pública: **MedLembrete — Hora do seu medicamento**.
 - Ao desbloquear, a notificação de alta prioridade pode aparecer como aviso flutuante (heads-up), com as ações **Tomado** e **Adiar 5 min**.
-- A tela completa do alarme é aberta quando a pessoa toca na notificação. O app não força a abertura da tela com o nome/dosagem do medicamento sobre a tela bloqueada.
+- A tela completa do alarme é aberta quando a pessoa toca na notificação. Se o aparelho estiver bloqueado, o sistema deve exigir o desbloqueio antes de exibir nome, dosagem e demais dados do medicamento.
 - Ao tocar em **Tomado** ou **Adiar 5 min**, o alerta atual é encerrado e a vibração é interrompida.
 - Dispensar somente a faixa flutuante (heads-up) não deve concluir nem perder a dose: a notificação permanece na central e o alerta continua ativo.
 - Se o usuário remover a notificação da central, a ação de remoção registra a dose como **perdida** e interrompe a vibração.
