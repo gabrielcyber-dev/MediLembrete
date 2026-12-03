@@ -203,13 +203,13 @@ public class CadastroMedicamentoActivity extends AppCompatActivity {
     }
 
     private void selecionarCor(String cor) {
-        if (CORES[1].equalsIgnoreCase(cor)) {
+        if (CORES[1].equalsIgnoreCase(cor) || "#7902E8".equalsIgnoreCase(cor)) {
             rgCor.check(R.id.corRoxo);
-        } else if (CORES[2].equalsIgnoreCase(cor)) {
+        } else if (CORES[2].equalsIgnoreCase(cor) || "#10F0FF".equalsIgnoreCase(cor)) {
             rgCor.check(R.id.corCiano);
-        } else if (CORES[3].equalsIgnoreCase(cor)) {
+        } else if (CORES[3].equalsIgnoreCase(cor) || "#8EEB10".equalsIgnoreCase(cor)) {
             rgCor.check(R.id.corVerde);
-        } else if (CORES[4].equalsIgnoreCase(cor)) {
+        } else if (CORES[4].equalsIgnoreCase(cor) || "#FF980F".equalsIgnoreCase(cor)) {
             rgCor.check(R.id.corLaranjaClaro);
         } else {
             rgCor.check(R.id.corLaranja);
