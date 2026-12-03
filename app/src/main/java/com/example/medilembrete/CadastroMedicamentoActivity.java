@@ -345,7 +345,7 @@ public class CadastroMedicamentoActivity extends AppCompatActivity {
             textoHorario.setText(horario);
             textoHorario.setTextColor(Color.rgb(26, 79, 191));
             textoHorario.setTextSize(15);
-            textoHorario.setTypeface(null, 1);
+            textoHorario.setTypeface(null, Typeface.BOLD);
             card.addView(textoHorario);
         }
     }

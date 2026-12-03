@@ -8,6 +8,7 @@ import android.os.Handler;
 import android.os.Looper;
 import android.provider.Settings;
 import android.content.Intent;
+import android.graphics.Typeface;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
 import android.os.Build;
@@ -272,7 +273,7 @@ public class MainActivity extends AppCompatActivity {
         nome.setText(medicamento.getNome());
         nome.setTextColor(Color.rgb(15, 23, 42));
         nome.setTextSize(16);
-        nome.setTypeface(null, 1);
+        nome.setTypeface(null, Typeface.BOLD);
         informacoes.addView(nome);
 
         String dosagem = medicamento.getDosagem() == null ? "" : medicamento.getDosagem();
