@@ -7,6 +7,7 @@ import android.graphics.Color;
 import android.os.Build;
 import android.os.Bundle;
 import android.view.View;
+import android.view.Gravity;
 import android.widget.Button;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
@@ -17,12 +18,16 @@ import androidx.appcompat.app.AppCompatActivity;
 import com.example.medilembrete.data.AppDatabase;
 import com.example.medilembrete.data.RegistroDoseRepository;
 import com.example.medilembrete.data.entity.Medicamento;
+import com.example.medilembrete.data.entity.RegistroDose;
 import com.example.medilembrete.data.entity.StatusDose;
 
 import java.text.SimpleDateFormat;
+import java.util.ArrayList;
 import java.util.Calendar;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 
 /**
  * Tela inicial do MediLembrete.
@@ -36,6 +41,9 @@ public class MainActivity extends AppCompatActivity {
     private TextView txtTomadosHoje;
     private TextView txtPendentesHoje;
     private TextView txtProximoLembrete;
+    private LinearLayout listaDosesHoje;
+    private final Map<Long, Medicamento> medicamentosPorId = new HashMap<>();
+    private List<RegistroDose> dosesHoje = new ArrayList<>();
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -82,6 +90,7 @@ public class MainActivity extends AppCompatActivity {
         txtTomadosHoje = findViewById(R.id.txtTomadosHoje);
         txtPendentesHoje = findViewById(R.id.txtPendentesHoje);
         txtProximoLembrete = findViewById(R.id.txtProximoLembrete);
+        listaDosesHoje = findViewById(R.id.listaDosesHoje);
 
         TextView txtSaudacao = findViewById(R.id.txtSaudacao);
         TextView txtDataAtual = findViewById(R.id.txtDataAtual);
@@ -121,6 +130,12 @@ public class MainActivity extends AppCompatActivity {
                 .contarPorStatusNoPeriodo(StatusDose.PENDENTE, inicioDia, fimDia)
                 .observe(this, quantidade -> txtPendentesHoje.setText(
                         String.valueOf(quantidade == null ? 0 : quantidade)));
+
+        db.registroDoseDao().listarPorPeriodo(inicioDia, fimDia)
+                .observe(this, doses -> {
+                    dosesHoje = doses == null ? new ArrayList<>() : doses;
+                    renderizarAgendaDoDia();
+                });
 
         db.registroDoseDao().proximaDosePendente(System.currentTimeMillis())
                 .observe(this, proximaDose -> {
@@ -170,6 +185,14 @@ public class MainActivity extends AppCompatActivity {
         listaMedicamentos.removeAllViews();
 
         int quantidade = medicamentos == null ? 0 : medicamentos.size();
+        medicamentosPorId.clear();
+        if (medicamentos != null) {
+            for (Medicamento medicamento : medicamentos) {
+                medicamentosPorId.put(medicamento.getId(), medicamento);
+            }
+        }
+        renderizarAgendaDoDia();
+
         txtTotalMedicamentos.setText(quantidade + " total");
         txtQuantidadeMedicamentos.setText(String.valueOf(quantidade));
 
@@ -186,6 +209,111 @@ public class MainActivity extends AppCompatActivity {
         for (Medicamento medicamento : medicamentos) {
             listaMedicamentos.addView(criarCartaoMedicamento(medicamento));
         }
+    }
+
+    /**
+     * Mostra a agenda do dia separada do histórico: doses futuras, tomadas e perdidas
+     * ficam visíveis aqui, enquanto a aba Histórico mantém apenas registros concluídos.
+     */
+    private void renderizarAgendaDoDia() {
+        if (listaDosesHoje == null) {
+            return;
+        }
+
+        listaDosesHoje.removeAllViews();
+        if (dosesHoje.isEmpty()) {
+            TextView vazio = new TextView(this);
+            vazio.setText("Nenhuma dose programada para hoje.");
+            vazio.setTextColor(Color.rgb(100, 116, 139));
+            vazio.setTextSize(14);
+            vazio.setPadding(dp(4), dp(8), dp(4), dp(12));
+            listaDosesHoje.addView(vazio);
+            return;
+        }
+
+        SimpleDateFormat formatoHora =
+                new SimpleDateFormat("HH:mm", Locale.getDefault());
+        for (RegistroDose dose : dosesHoje) {
+            listaDosesHoje.addView(criarCartaoDose(dose, formatoHora));
+        }
+    }
+
+    private View criarCartaoDose(RegistroDose dose, SimpleDateFormat formatoHora) {
+        LinearLayout cartao = new LinearLayout(this);
+        cartao.setOrientation(LinearLayout.HORIZONTAL);
+        cartao.setGravity(Gravity.CENTER_VERTICAL);
+        cartao.setPadding(dp(14), dp(12), dp(14), dp(12));
+
+        android.graphics.drawable.GradientDrawable fundo =
+                new android.graphics.drawable.GradientDrawable();
+        fundo.setColor(Color.WHITE);
+        fundo.setCornerRadius(dp(14));
+        fundo.setStroke(dp(1), Color.rgb(226, 232, 240));
+        cartao.setBackground(fundo);
+
+        LinearLayout.LayoutParams parametros =
+                new LinearLayout.LayoutParams(-1, -2);
+        parametros.bottomMargin = dp(8);
+        cartao.setLayoutParams(parametros);
+
+        LinearLayout informacoes = new LinearLayout(this);
+        informacoes.setOrientation(LinearLayout.VERTICAL);
+        cartao.addView(informacoes, new LinearLayout.LayoutParams(0, -2, 1f));
+
+        TextView horario = new TextView(this);
+        horario.setText(formatoHora.format(dose.getDataHoraProgramada()));
+        horario.setTextColor(Color.rgb(15, 23, 42));
+        horario.setTextSize(16);
+        horario.setTypeface(null, 1);
+        informacoes.addView(horario);
+
+        Medicamento medicamento = medicamentosPorId.get(dose.getMedicamentoId());
+        TextView nome = new TextView(this);
+        nome.setText(medicamento == null ? "Medicamento" : medicamento.getNome());
+        nome.setTextColor(Color.rgb(100, 116, 139));
+        nome.setTextSize(13);
+        nome.setPadding(0, dp(2), 0, 0);
+        informacoes.addView(nome);
+
+        int corStatus;
+        String textoStatus;
+        if (dose.getStatus() == StatusDose.TOMADO) {
+            corStatus = Color.rgb(46, 125, 50);
+            textoStatus = "Tomada";
+        } else if (dose.getStatus() == StatusDose.PERDIDO) {
+            corStatus = Color.rgb(180, 35, 24);
+            textoStatus = "Perdida";
+        } else {
+            corStatus = Color.rgb(183, 121, 31);
+            textoStatus = "Pendente";
+        }
+
+        TextView status = new TextView(this);
+        status.setText(textoStatus);
+        status.setTextColor(corStatus);
+        status.setTextSize(12);
+        status.setTypeface(null, 1);
+        status.setGravity(Gravity.CENTER);
+        status.setPadding(dp(10), dp(7), dp(10), dp(7));
+
+        android.graphics.drawable.GradientDrawable fundoStatus =
+                new android.graphics.drawable.GradientDrawable();
+        fundoStatus.setColor(misturarComBranco(corStatus, 0.88f));
+        fundoStatus.setCornerRadius(dp(20));
+        status.setBackground(fundoStatus);
+        cartao.addView(status);
+
+        return cartao;
+    }
+
+    private int misturarComBranco(int cor, float proporcaoBranco) {
+        int vermelho = Math.round(Color.red(cor) * (1 - proporcaoBranco)
+                + 255 * proporcaoBranco);
+        int verde = Math.round(Color.green(cor) * (1 - proporcaoBranco)
+                + 255 * proporcaoBranco);
+        int azul = Math.round(Color.blue(cor) * (1 - proporcaoBranco)
+                + 255 * proporcaoBranco);
+        return Color.rgb(vermelho, verde, azul);
     }
 
     private View criarCartaoMedicamento(Medicamento medicamento) {
