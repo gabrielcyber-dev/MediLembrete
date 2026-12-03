@@ -82,7 +82,13 @@ public class LembreteReceiver extends BroadcastReceiver {
 
         // Garante que a dose exista no histórico mesmo se a geração diária ainda não ocorreu.
         if (medicamentoId >= 0) {
-            AppDatabase.getInstance(context).registroDoseDao().inserirSeNaoExistir(new RegistroDose(medicamentoId, instante, null, StatusDose.PENDENTE));
+            try {
+                AppDatabase.getInstance(context).registroDoseDao().inserirSeNaoExistir(
+                        new RegistroDose(medicamentoId, instante, null, StatusDose.PENDENTE));
+            } catch (RuntimeException erro) {
+                // Uma falha de persistência não deve impedir o aviso de medicamento.
+                android.util.Log.e("MedLembreteAlarm", "Falha ao registrar dose", erro);
+            }
         }
 
         String nome = valorOuPadrao(origem.getStringExtra("nome"), "Seu medicamento");
@@ -145,11 +151,17 @@ public class LembreteReceiver extends BroadcastReceiver {
                         .addAction(R.drawable.ic_clock, "Adiar 5 min", acaoAdiar);
 
         try {
-            NotificationManagerCompat.from(context).notify(notificationId, notificacao.build());
+            NotificationManagerCompat manager = NotificationManagerCompat.from(context);
+            if (!manager.areNotificationsEnabled()) {
+                android.util.Log.w("MedLembreteAlarm", "Notificações desabilitadas pelo sistema");
+                return;
+            }
+            manager.notify(notificationId, notificacao.build());
+            android.util.Log.i("MedLembreteAlarm", "Notificação publicada: " + notificationId);
             acenderTela(context);
             iniciarVibracao(context);
         } catch (SecurityException permissaoNegada) {
-            // A permissão pode ser revogada pelo usuário entre o agendamento e o disparo.
+            android.util.Log.e("MedLembreteAlarm", "Permissão de notificação negada", permissaoNegada);
         }
     }
 

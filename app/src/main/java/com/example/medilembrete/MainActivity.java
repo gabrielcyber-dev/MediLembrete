@@ -30,7 +30,7 @@ import java.util.Locale;
 import java.util.Map;
 
 /**
- * Tela inicial do MediLembrete.
+ * Tela inicial do MedLembrete.
  * Os medicamentos e os contadores são carregados do Room, sem dados fictícios no XML.
  */
 public class MainActivity extends AppCompatActivity {
@@ -62,7 +62,8 @@ public class MainActivity extends AppCompatActivity {
             txtProximoLembrete.setText((m == null ? "Próxima dose" : m.getNome()) + " · " + new SimpleDateFormat("dd/MM HH:mm", Locale.getDefault()).format(dose.getDataHoraProgramada()));
         });
     }
-    @Override protected void onPause() {
+    @Override
+    protected void onPause() {
         relogio.removeCallbacks(atualizarRelogio);
         super.onPause();
     }
@@ -212,7 +213,7 @@ public class MainActivity extends AppCompatActivity {
             vazio.setText("Você ainda não cadastrou medicamentos. Toque em “Adicionar medicamento” para começar.");
             vazio.setTextColor(Color.rgb(100, 116, 139));
             vazio.setTextSize(15);
-            vazio.setPadding(16, 24, 16, 24);
+            vazio.setPadding(dp(16), dp(24), dp(16), dp(24));
             listaMedicamentos.addView(vazio);
             return;
         }

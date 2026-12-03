@@ -112,6 +112,17 @@ Mais detalhes sobre a modelagem estão em [docs/MODELAGEM.md](docs/MODELAGEM.md)
 
 O projeto utiliza `minSdk 23` e foi configurado para compilar com `compileSdk 35`. O comportamento de notificações e alarmes deve ser validado no dispositivo de destino, pois permissões e restrições variam conforme a versão do Android e o fabricante.
 
+### Compilação e testes pelo terminal
+
+Com JDK 17, Android SDK 35 e Gradle configurados:
+
+```bash
+./gradlew assembleDebug testDebugUnitTest
+adb install -r app/build/outputs/apk/debug/app-debug.apk
+```
+
+Para executar os testes instrumentados com um dispositivo conectado: `./gradlew connectedDebugAndroidTest`. A presença dos testes no repositório não significa que tenham sido executados com sucesso na versão atual.
+
 ## Permissões e lembretes
 
 O aplicativo utiliza permissões Android para:
@@ -122,6 +133,16 @@ O aplicativo utiliza permissões Android para:
 - Solicitar alarmes com horário exato, quando permitido pelo Android.
 
 Para que os lembretes funcionem como esperado, mantenha as notificações habilitadas e conceda a autorização de alarmes exatos nas configurações do aparelho, caso o sistema solicite.
+
+### Demonstração acadêmica
+
+1. Conceder permissões de notificações e alarmes exatos.
+2. Cadastrar um medicamento fictício com horário futuro próximo.
+3. Conferir a agenda e o próximo lembrete.
+4. Remover o aplicativo dos recentes (não usar Forçar parada) e aguardar o aviso.
+5. Confirmar a dose e conferir o histórico.
+
+A entrega em segundo plano depende também das políticas de bateria do fabricante. Em caso de falha, verificar o agendamento com `adb shell dumpsys alarm` e os registros com `adb logcat -s AgendadorNotificacoes MedLembreteAlarm`. Não utilizar o aplicativo como única garantia de administração de medicamentos.
 
 ## Diretrizes de código
 
