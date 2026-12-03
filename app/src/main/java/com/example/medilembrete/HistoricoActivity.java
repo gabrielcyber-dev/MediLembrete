@@ -1,9 +1,10 @@
 package com.example.medilembrete;
 
-import android.content.Intent;
 import android.graphics.Color;
+import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
+import android.view.Gravity;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
@@ -22,7 +23,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
-/** Apresenta o histórico de doses e um resumo dos registros armazenados. */
+/** Histórico visualmente organizado, com doses tomadas e perdidas. */
 public class HistoricoActivity extends AppCompatActivity {
 
     private LinearLayout listaHistorico;
@@ -36,134 +37,129 @@ public class HistoricoActivity extends AppCompatActivity {
         InsetsUtils.aplicar(this);
 
         listaHistorico = findViewById(R.id.listaHistorico);
-
         findViewById(R.id.menuInicio).setOnClickListener(view ->
                 NavegacaoPrincipal.irPara(this, MainActivity.class));
         findViewById(R.id.menuMedicamentos).setOnClickListener(view ->
                 NavegacaoPrincipal.irPara(this, MeusMedicamentosActivity.class));
-        findViewById(R.id.menuHistorico).setOnClickListener(view -> {
-            // A aba atual já é Histórico.
-        });
+        findViewById(R.id.menuHistorico).setOnClickListener(view -> { });
 
         AppDatabase database = AppDatabase.getInstance(this);
-
-        // O histórico e os nomes são observados separadamente e combinados na renderização.
         database.medicamentoDao().listarTodos().observe(this, medicamentos -> {
             medicamentosPorId.clear();
-            if (medicamentos != null) {
-                for (Medicamento medicamento : medicamentos) {
-                    medicamentosPorId.put(medicamento.getId(), medicamento);
-                }
-            }
+            if (medicamentos != null) for (Medicamento m : medicamentos) medicamentosPorId.put(m.getId(), m);
             renderizarHistorico();
         });
-
-        database.registroDoseDao().historicoCompleto().observe(this, novosRegistros -> {
-            registros = novosRegistros == null ? new ArrayList<>() : novosRegistros;
+        database.registroDoseDao().historicoCompleto().observe(this, novos -> {
+            registros = novos == null ? new ArrayList<>() : novos;
             renderizarHistorico();
         });
     }
 
     private void renderizarHistorico() {
         listaHistorico.removeAllViews();
-
-        int tomadas = 0;
-        int perdidas = 0;
-        List<RegistroDose> dosesConcluidas = new ArrayList<>();
-
+        int tomadas = 0, perdidas = 0;
+        List<RegistroDose> concluidas = new ArrayList<>();
         for (RegistroDose registro : registros) {
             if (registro.getStatus() == StatusDose.TOMADO) {
                 tomadas++;
-                dosesConcluidas.add(registro);
+                concluidas.add(registro);
             } else if (registro.getStatus() == StatusDose.PERDIDO) {
                 perdidas++;
-                dosesConcluidas.add(registro);
+                concluidas.add(registro);
             }
         }
 
-        // Doses futuras continuam na agenda da tela inicial; não são histórico.
-        int total = dosesConcluidas.size();
-        int percentualAdesao = total == 0 ? 0 : Math.round(tomadas * 100f / total);
-
+        int total = concluidas.size();
+        int adesao = total == 0 ? 0 : Math.round(tomadas * 100f / total);
         TextView resumo = findViewById(R.id.txtAdesao);
-        resumo.setText(
-                "Adesão ao tratamento\n"
-                        + percentualAdesao + "%  ·  "
-                        + tomadas + " tomados  ·  "
-                        + perdidas + " perdidos"
-        );
+        resumo.setText(adesao + "% de adesão");
+        TextView detalheResumo = findViewById(R.id.txtResumoHistorico);
+        detalheResumo.setText(tomadas + (tomadas == 1 ? " dose tomada" : " doses tomadas")
+                + "  ·  " + perdidas + (perdidas == 1 ? " dose perdida" : " doses perdidas"));
 
         if (total == 0) {
-            TextView vazio = new TextView(this);
-            vazio.setText(registros.isEmpty()
+            TextView vazio = texto(registros.isEmpty()
                     ? "Ainda não existem doses registradas."
-                    : "Nenhuma dose concluída até agora. As próximas doses aparecem na tela inicial.");
-            vazio.setTextColor(Color.GRAY);
-            vazio.setPadding(dp(12), dp(28), dp(12), dp(28));
+                    : "Nenhuma dose concluída até agora. As próximas doses aparecem na tela inicial.",
+                    14, Color.rgb(100, 116, 139), Typeface.NORMAL);
+            vazio.setGravity(Gravity.CENTER);
+            vazio.setPadding(dp(18), dp(32), dp(18), dp(32));
             listaHistorico.addView(vazio);
             return;
         }
 
-        SimpleDateFormat formatoData =
-                new SimpleDateFormat("dd/MM/yyyy", Locale.getDefault());
-        SimpleDateFormat formatoHora =
-                new SimpleDateFormat("HH:mm", Locale.getDefault());
-
-        for (RegistroDose registro : dosesConcluidas) {
-            listaHistorico.addView(
-                    criarItemHistorico(registro, formatoData, formatoHora)
-            );
-        }
+        SimpleDateFormat data = new SimpleDateFormat("dd/MM/yyyy", Locale.getDefault());
+        SimpleDateFormat hora = new SimpleDateFormat("HH:mm", Locale.getDefault());
+        for (RegistroDose registro : concluidas) listaHistorico.addView(criarCartao(registro, data, hora));
     }
 
-    private TextView criarItemHistorico(
-            RegistroDose registro,
-            SimpleDateFormat formatoData,
-            SimpleDateFormat formatoHora
-    ) {
+    private LinearLayout criarCartao(RegistroDose registro, SimpleDateFormat formatoData, SimpleDateFormat formatoHora) {
         Medicamento medicamento = medicamentosPorId.get(registro.getMedicamentoId());
-        String nome = medicamento == null ? "Medicamento" : medicamento.getNome();
+        String nome = medicamento == null ? "Medicamento removido" : medicamento.getNome();
+        boolean perdido = registro.getStatus() == StatusDose.PERDIDO;
+        int corStatus = perdido ? Color.rgb(180, 65, 57) : Color.rgb(48, 116, 79);
 
-        Date dataProgramada = new Date(registro.getDataHoraProgramada());
-        String quando = formatoData.format(dataProgramada)
-                + " · "
-                + formatoHora.format(dataProgramada);
+        LinearLayout card = new LinearLayout(this);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setPadding(dp(16), dp(14), dp(16), dp(14));
+        card.setBackground(fundo(Color.WHITE, dp(16), Color.rgb(226, 232, 240)));
+        card.setElevation(dp(1));
+        LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(-1, -2);
+        cp.bottomMargin = dp(10);
+        card.setLayoutParams(cp);
 
-        String status = obterTextoStatus(registro.getStatus());
+        LinearLayout topo = new LinearLayout(this);
+        topo.setGravity(Gravity.CENTER_VERTICAL);
+        card.addView(topo, new LinearLayout.LayoutParams(-1, -2));
+        TextView titulo = texto(nome, 16, Color.rgb(30, 41, 59), Typeface.BOLD);
+        titulo.setMaxLines(2);
+        topo.addView(titulo, new LinearLayout.LayoutParams(0, -2, 1f));
 
-        TextView item = new TextView(this);
-        item.setText(nome + "\n" + quando + "     " + status);
-        item.setTextColor(registro.getStatus() == StatusDose.PERDIDO
-                ? Color.rgb(220, 38, 38)
-                : Color.rgb(15, 23, 42));
-        item.setTextSize(14);
-        item.setPadding(dp(16), dp(16), dp(16), dp(16));
+        TextView status = texto(perdido ? "PERDIDA" : "TOMADA", 10, corStatus, Typeface.BOLD);
+        status.setPadding(dp(10), dp(6), dp(10), dp(6));
+        status.setBackground(fundo(perdido ? Color.rgb(253, 237, 235) : Color.rgb(232, 245, 236),
+                dp(20), perdido ? Color.rgb(253, 237, 235) : Color.rgb(232, 245, 236)));
+        topo.addView(status);
 
-        GradientDrawable fundo = new GradientDrawable();
-        fundo.setColor(Color.WHITE);
-        fundo.setCornerRadius(dp(18));
-        fundo.setStroke(dp(1), Color.rgb(226, 232, 240));
-        item.setBackground(fundo);
+        long instante = registro.getDataHoraProgramada();
+        TextView programada = texto("Programada para  " + formatoData.format(new Date(instante))
+                + "  às  " + formatoHora.format(new Date(instante)),
+                13, Color.rgb(71, 85, 105), Typeface.NORMAL);
+        LinearLayout.LayoutParams pp = new LinearLayout.LayoutParams(-1, -2);
+        pp.topMargin = dp(10);
+        card.addView(programada, pp);
 
-        LinearLayout.LayoutParams parametros =
-                new LinearLayout.LayoutParams(
-                        LinearLayout.LayoutParams.MATCH_PARENT,
-                        LinearLayout.LayoutParams.WRAP_CONTENT
-                );
-        parametros.bottomMargin = dp(10);
-        item.setLayoutParams(parametros);
-
-        return item;
+        if (!perdido && registro.getDataHoraRegistro() != null) {
+            TextView confirmacao = texto("Confirmada às " + formatoHora.format(new Date(registro.getDataHoraRegistro())),
+                    12, Color.rgb(100, 116, 139), Typeface.NORMAL);
+            LinearLayout.LayoutParams rp = new LinearLayout.LayoutParams(-1, -2);
+            rp.topMargin = dp(5);
+            card.addView(confirmacao, rp);
+        }
+        if (medicamento != null && medicamento.getDosagem() != null && !medicamento.getDosagem().trim().isEmpty()) {
+            TextView dosagem = texto(medicamento.getDosagem(), 12, Color.rgb(100, 116, 139), Typeface.NORMAL);
+            LinearLayout.LayoutParams dp = new LinearLayout.LayoutParams(-1, -2);
+            dp.topMargin = dp(5);
+            card.addView(dosagem, dp);
+        }
+        return card;
     }
 
-    private String obterTextoStatus(StatusDose status) {
-        if (status == StatusDose.TOMADO) {
-            return "Tomado";
-        }
-        if (status == StatusDose.PERDIDO) {
-            return "Perdido";
-        }
-        return "Pendente";
+    private TextView texto(String valor, int tamanho, int cor, int estilo) {
+        TextView view = new TextView(this);
+        view.setText(valor);
+        view.setTextSize(tamanho);
+        view.setTextColor(cor);
+        view.setTypeface(Typeface.DEFAULT, estilo);
+        return view;
+    }
+
+    private GradientDrawable fundo(int cor, int raio, int borda) {
+        GradientDrawable d = new GradientDrawable();
+        d.setColor(cor);
+        d.setCornerRadius(raio);
+        d.setStroke(dp(1), borda);
+        return d;
     }
 
     private int dp(int valor) {
