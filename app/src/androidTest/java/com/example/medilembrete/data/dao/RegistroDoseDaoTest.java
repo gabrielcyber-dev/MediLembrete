@@ -313,4 +313,51 @@ public class RegistroDoseDaoTest {
         assertEquals(StatusDose.PENDENTE, registroDoseDao.buscarPorIdSync(idFutura).getStatus());
     }
 
-}
+
+    @Test
+    public void excluirPendentesDoMedicamento_preservaDosesTomadasEPerdidas() throws InterruptedException {
+        long medicamentoId = inserirMedicamento("Losartana");
+        long outroMedicamentoId = inserirMedicamento("Metformina");
+        long tomada = hojeAs(8);
+        long pendente = hojeAs(12);
+        long perdida = hojeAs(16);
+        long pendenteOutro = hojeAs(20);
+
+        registroDoseDao.inserir(new RegistroDose(medicamentoId, tomada, tomada, StatusDose.TOMADO));
+        registroDoseDao.inserir(new RegistroDose(medicamentoId, pendente, null, StatusDose.PENDENTE));
+        registroDoseDao.inserir(new RegistroDose(medicamentoId, perdida, null, StatusDose.PERDIDO));
+        registroDoseDao.inserir(new RegistroDose(outroMedicamentoId, pendenteOutro, null, StatusDose.PENDENTE));
+
+        int removidas = registroDoseDao.excluirPendentesDoMedicamento(medicamentoId);
+
+        assertEquals(1, removidas);
+        assertEquals(StatusDose.TOMADO, registroDoseDao.buscarDoseNoInstante(medicamentoId, tomada).getStatus());
+        assertEquals(StatusDose.PERDIDO, registroDoseDao.buscarDoseNoInstante(medicamentoId, perdida).getStatus());
+        assertNull(registroDoseDao.buscarDoseNoInstante(medicamentoId, pendente));
+        assertEquals(StatusDose.PENDENTE,
+                registroDoseDao.buscarDoseNoInstante(outroMedicamentoId, pendenteOutro).getStatus());
+    }
+
+    @Test
+    public void dispensarNotificacao_registraDoseComoPerdida() {
+        long medicamentoId = inserirMedicamento("Losartana");
+        long programada = hojeAs(8);
+
+        registroDoseDao.inserir(new RegistroDose(medicamentoId, programada, null, StatusDose.PENDENTE));
+        registroDoseDao.registrarDoseComoPerdida(medicamentoId, programada);
+
+        assertEquals(StatusDose.PERDIDO,
+                registroDoseDao.buscarDoseNoInstante(medicamentoId, programada).getStatus());
+    }
+
+    @Test
+    public void dispensarNotificacao_criaRegistroPerdidoSeDoseAindaNaoExistir() {
+        long medicamentoId = inserirMedicamento("Losartana");
+        long programada = hojeAs(8);
+
+        registroDoseDao.registrarDoseComoPerdida(medicamentoId, programada);
+
+        RegistroDose perdida = registroDoseDao.buscarDoseNoInstante(medicamentoId, programada);
+        assertNotNull(perdida);
+        assertEquals(StatusDose.PERDIDO, perdida.getStatus());
+    }
