@@ -67,8 +67,8 @@ public class MeusMedicamentosActivity extends AppCompatActivity {
     private View criarCartao(Medicamento medicamento) {
         int cor = corSegura(medicamento.getCorIdentificacao());
         LinearLayout cartao = new LinearLayout(this);
-        cartao.setOrientation(LinearLayout.HORIZONTAL);
-        cartao.setPadding(dp(0), dp(0), dp(16), dp(15));
+        cartao.setOrientation(LinearLayout.VERTICAL);
+        cartao.setPadding(dp(0), dp(0), dp(0), dp(0));
         cartao.setBackground(fundo(Color.WHITE, dp(18), Color.rgb(226, 232, 240)));
         cartao.setElevation(dp(1));
         cartao.setClickable(true);
@@ -76,13 +76,13 @@ public class MeusMedicamentosActivity extends AppCompatActivity {
 
         View faixa = new View(this);
         faixa.setBackground(fundo(cor, dp(18), cor));
-        LinearLayout.LayoutParams faixaParams = new LinearLayout.LayoutParams(dp(6), -1);
+        LinearLayout.LayoutParams faixaParams = new LinearLayout.LayoutParams(-1, dp(5));
         cartao.addView(faixa, faixaParams);
 
         LinearLayout conteudo = new LinearLayout(this);
         conteudo.setOrientation(LinearLayout.VERTICAL);
-        conteudo.setPadding(dp(14), dp(14), 0, 0);
-        cartao.addView(conteudo, new LinearLayout.LayoutParams(0, -2, 1f));
+        conteudo.setPadding(dp(16), dp(13), dp(16), dp(15));
+        cartao.addView(conteudo, new LinearLayout.LayoutParams(-1, -2));
 
         LinearLayout linhaTitulo = new LinearLayout(this);
         linhaTitulo.setGravity(Gravity.CENTER_VERTICAL);
