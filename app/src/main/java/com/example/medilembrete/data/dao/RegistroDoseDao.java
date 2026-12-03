@@ -105,6 +105,10 @@ public interface RegistroDoseDao {
             + "ORDER BY data_hora_programada ASC")
     List<RegistroDose> pendentesAtrasadas(long limite);
 
+    /** Remove somente doses pendentes de um medicamento ao alterar sua agenda. */
+    @Query("DELETE FROM registros_dose WHERE medicamento_id = :medicamentoId AND status = 'PENDENTE'")
+    int excluirPendentesDoMedicamento(long medicamentoId);
+
     /** Marca uma dose específica como tomada sem sobrescrever uma já confirmada. */
     @Query("UPDATE registros_dose "
             + "SET status = 'TOMADO', data_hora_registro = :dataHoraRegistro "
