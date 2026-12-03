@@ -35,6 +35,15 @@ public class LembreteReceiver extends BroadcastReceiver {
 
     @Override
     public void onReceive(Context context, Intent intent) {
+        final PendingResult resultado = goAsync();
+        final Context app = context.getApplicationContext();
+        AppDatabase.executor.execute(() -> {
+            try { processar(app, intent); }
+            finally { resultado.finish(); }
+        });
+    }
+
+    private void processar(Context context, Intent intent) {
         long medicamentoId = intent.getLongExtra("medicamento_id", -1);
         long instante = intent.getLongExtra("instante", System.currentTimeMillis());
         String horario = intent.getStringExtra("horario");
@@ -60,7 +69,7 @@ public class LembreteReceiver extends BroadcastReceiver {
 
         exibirLembrete(context, intent, notificationId);
         // O próximo horário diário é independente do adiamento de cinco minutos.
-        AgendadorNotificacaoProxima.reagendar(context, intent);
+        if (!intent.getBooleanExtra("adiado", false)) AgendadorNotificacaoProxima.reagendar(context, intent);
     }
 
     private void exibirLembrete(Context context, Intent origem, int notificationId) {
@@ -71,9 +80,8 @@ public class LembreteReceiver extends BroadcastReceiver {
 
         // Garante que a dose exista no histórico mesmo se a geração diária ainda não ocorreu.
         if (medicamentoId >= 0) {
-            AppDatabase.executor.execute(() -> AppDatabase.getInstance(context)
-                    .registroDoseDao().inserirSeNaoExistir(
-                            new RegistroDose(medicamentoId, instante, null, StatusDose.PENDENTE)));
+            AppDatabase.getInstance(context).registroDoseDao().inserirSeNaoExistir(
+                            new RegistroDose(medicamentoId, instante, null, StatusDose.PENDENTE));
         }
 
         String nome = valorOuPadrao(origem.getStringExtra("nome"), "Seu medicamento");
@@ -110,7 +118,7 @@ public class LembreteReceiver extends BroadcastReceiver {
 
         NotificationCompat.Builder notificacao =
                 new NotificationCompat.Builder(context, NotificacaoUtils.CHANNEL_ID)
-                        .setSmallIcon(R.drawable.ic_medication)
+                        .setSmallIcon(R.drawable.ic_logo_notification)
                         .setContentTitle("Hora do medicamento: " + nome)
                         .setContentText(resumo)
                         .setStyle(new NotificationCompat.BigTextStyle()
@@ -122,7 +130,7 @@ public class LembreteReceiver extends BroadcastReceiver {
                         .setCategory(NotificationCompat.CATEGORY_ALARM)
                         .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
                         .setPublicVersion(new NotificationCompat.Builder(context, NotificacaoUtils.CHANNEL_ID)
-                                .setSmallIcon(R.drawable.ic_medication)
+                                .setSmallIcon(R.drawable.ic_logo_notification)
                                 .setContentTitle("MedLembrete")
                                 .setContentText("Hora do seu medicamento")
                                 .build())
@@ -146,8 +154,7 @@ public class LembreteReceiver extends BroadcastReceiver {
 
     private void marcarComoPerdido(Context context, long medicamentoId, long instante) {
         if (medicamentoId < 0) return;
-        AppDatabase.executor.execute(() -> AppDatabase.getInstance(context)
-                .registroDoseDao().registrarDoseComoPerdida(medicamentoId, instante));
+        AppDatabase.getInstance(context).registroDoseDao().registrarDoseComoPerdida(medicamentoId, instante);
     }
 
     private void marcarComoTomado(Context context, long medicamentoId, long instante) {
@@ -155,11 +162,8 @@ public class LembreteReceiver extends BroadcastReceiver {
             return;
         }
 
-        AppDatabase.executor.execute(() -> AppDatabase.getInstance(context)
-                .registroDoseDao()
-                .registrarDoseComoTomada(
-                        medicamentoId, instante, System.currentTimeMillis()
-                ));
+        AppDatabase.getInstance(context).registroDoseDao().registrarDoseComoTomada(
+                        medicamentoId, instante, System.currentTimeMillis());
     }
 
     private void encerrarAlerta(Context context, int notificationId) {
@@ -173,7 +177,7 @@ public class LembreteReceiver extends BroadcastReceiver {
         lembreteAdiado.setAction(null);
 
         long novoInstante = System.currentTimeMillis() + CINCO_MINUTOS_MS;
-        lembreteAdiado.putExtra("instante", novoInstante);
+        lembreteAdiado.putExtra("adiado", true);
 
         // Request code exclusivo: o adiamento não pode sobrescrever o alarme diário.
         int requestCode = gerarIdNotificacao(
@@ -195,12 +199,14 @@ public class LembreteReceiver extends BroadcastReceiver {
             return;
         }
 
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
-                && alarmManager.canScheduleExactAlarms()) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S
+                || alarmManager.canScheduleExactAlarms()) {
             try {
-                alarmManager.setExactAndAllowWhileIdle(
-                        AlarmManager.RTC_WAKEUP, novoInstante, pendente
-                );
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                    alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, novoInstante, pendente);
+                } else {
+                    alarmManager.setExact(AlarmManager.RTC_WAKEUP, novoInstante, pendente);
+                }
                 return;
             } catch (SecurityException permissaoRevogada) {
                 // A permissão pode mudar entre a consulta e o agendamento.

@@ -14,6 +14,11 @@ public class BootReceiver extends BroadcastReceiver {
         }
 
         NotificacaoUtils.criarCanal(context);
-        AgendadorNotificacoes.reagendarTodos(context);
+        PendingResult resultado = goAsync();
+        Context app = context.getApplicationContext();
+        com.example.medilembrete.data.AppDatabase.executor.execute(() -> {
+            try { AgendadorNotificacoes.reagendarTodosSync(app); }
+            finally { resultado.finish(); }
+        });
     }
 }
