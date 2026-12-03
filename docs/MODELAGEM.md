@@ -1,62 +1,117 @@
-# Modelagem inicial do banco de dados — MediLembrete
+# Modelagem do banco de dados — MediLembrete
 
-Banco local em SQLite via **Room**, com 3 tabelas.
+O aplicativo usa **Room sobre SQLite** para armazenar medicamentos, horários recorrentes e registros de doses. O banco atual possui três entidades e está na **versão 4** (AppDatabase).
 
 ## Entidades
 
-**medicamentos** (`Medicamento`) — Tela 2 (Cadastro)
-| coluna | tipo | descrição |
+### medicamentos — Medicamento
+
+| Coluna | Tipo | Descrição |
 |---|---|---|
-| id | long (PK, auto) | identificador |
-| nome | String | nome do medicamento |
-| dosagem | String | ex: "50 mg", "10 ml" |
-| quantidade_por_dose | int | ex: 1 comprimido, 2 gotas |
-| data_inicio | long (epoch millis) | início do tratamento |
-| data_fim | long, opcional | fim do tratamento; nulo = uso contínuo |
-| observacoes | String, opcional | anotações livres |
+| id | long (PK, autoincremento) | Identificador do medicamento |
+| nome | String | Nome do medicamento |
+| dosagem | String, opcional | Dosagem informada, por exemplo, 50 mg ou 10 ml |
+| quantidade_por_dose | int | Quantidade por dose |
+| data_inicio | long (epoch millis) | Início do tratamento |
+| data_fim | Long, opcional | Fim do tratamento; nulo representa uso contínuo |
+| observacoes | String, opcional | Anotações livres |
+| forma | String | Forma farmacêutica; padrão: Comprimido |
+| cor_identificacao | String | Cor usada para identificar visualmente o medicamento |
+| horario_inicial | String | Horário inicial configurado no cadastro |
+| intervalo_horas | int | Intervalo configurado entre doses |
+| duracao_dias | Integer, opcional | Duração informada em dias |
 
-**horarios** (`Horario`) — Tela 3 (Configuração de Horários)
-| coluna | tipo | descrição |
+### horarios — Horario
+
+Um medicamento pode possuir vários horários recorrentes, como 08:00, 14:00 e 20:00.
+
+| Coluna | Tipo | Descrição |
 |---|---|---|
-| id | long (PK, auto) | identificador |
-| medicamento_id | long (FK → medicamentos.id, CASCADE) | a qual medicamento pertence |
-| horario | String "HH:mm" | ex: "08:00" |
+| id | long (PK, autoincremento) | Identificador do horário |
+| medicamento_id | long (FK) | Medicamento ao qual o horário pertence |
+| horario | String (HH:mm) | Horário recorrente, por exemplo, 08:00 |
 
-Um medicamento tem N horários (ex: 08:00, 14:00, 20:00).
+A chave estrangeira aponta para medicamentos.id, com exclusão em cascata. A coluna medicamento_id possui índice.
 
-**registros_dose** (`RegistroDose`) — Telas 5 e 6 (Registro de Dose / Histórico)
-| coluna | tipo | descrição |
+### registros_dose — RegistroDose
+
+Cada linha representa uma dose específica, em uma data e horário determinados.
+
+| Coluna | Tipo | Descrição |
 |---|---|---|
-| id | long (PK, auto) | identificador |
-| medicamento_id | long (FK → medicamentos.id, CASCADE) | a qual medicamento pertence |
-| data_hora_programada | long (epoch millis) | dia e hora em que a dose deveria ser tomada |
-| data_hora_registro | long (epoch millis), opcional | quando foi marcado como tomado; nulo = ainda pendente |
-| status | enum: PENDENTE / TOMADO / PERDIDO | estado da dose |
+| id | long (PK, autoincremento) | Identificador do registro |
+| medicamento_id | long (FK) | Medicamento relacionado |
+| data_hora_programada | long (epoch millis) | Data e hora em que a dose deveria ser tomada |
+| data_hora_registro | Long, opcional | Instante em que a dose foi marcada como tomada |
+| status | StatusDose | Estado: PENDENTE, TOMADO ou PERDIDO |
 
-## Decisões de projeto
+A chave estrangeira aponta para medicamentos.id, com exclusão em cascata. As colunas medicamento_id e data_hora_programada possuem índices.
 
-- **Horários de `horarios` como string "HH:mm"** em vez de `java.time`, para evitar desugaring (o `minSdk` do projeto é 23, abaixo do 26 exigido pelo `java.time` nativo). É o horário recorrente do medicamento, que não tem dia.
-- **`registros_dose.data_hora_programada` guarda dia + hora** (epoch millis), e não "HH:mm": um registro de dose é de um dia específico. Sem a data, a dose das 08:00 de hoje seria indistinguível da de ontem, e não daria para contar "tomados hoje", montar o histórico por data nem achar a próxima dose.
-- **Datas como `long` (epoch millis)** por simplicidade e para permitir ordenação/filtro direto em SQL.
-- **`status` como enum** (`StatusDose`), convertido para texto no banco via `Converters` — assim o Room não precisa modelar `status` como inteiro mágico.
-- **`ForeignKey` com `onDelete = CASCADE`**: excluir um medicamento remove automaticamente seus horários e histórico de doses.
-- Acesso ao banco sempre fora da main thread — `AppDatabase` expõe um `ExecutorService` (`AppDatabase.executor`) para isso.
-- **Índice em `data_hora_programada`**: todas as consultas de dose filtram ou ordenam por essa coluna.
-- **Enquanto o app está em desenvolvimento**, `AppDatabase` usa `fallbackToDestructiveMigration()`: ao mudar o esquema, basta subir a `version` e o banco é recriado, sem cada integrante precisar desinstalar o app. Hoje a `version` é **2**.
+## Decisões de modelagem
 
-## Consultas disponíveis em `RegistroDoseDao`
+- Os horários recorrentes são armazenados como texto no formato HH:mm. Eles não representam um dia específico.
+- O registro de uma dose armazena data e hora completas em epoch millis. Assim, a dose das 08:00 de hoje é diferente da dose das 08:00 de ontem, permitindo consultas por período e histórico cronológico.
+- Datas são armazenadas como long (epoch millis), o que facilita comparações, ordenação e filtros SQL.
+- StatusDose é um enum convertido para texto pelo Converters.
+- A exclusão de um medicamento remove seus horários e registros de dose por meio das chaves estrangeiras com onDelete = CASCADE.
+- A geração diária consulta os medicamentos ativos no período, combina seus horários com a data e cria registros pendentes.
+- RegistroDoseDao.inserirSeNaoExistir() verifica, dentro de uma transação, se já existe uma dose para o mesmo medicamento e instante programado antes de inserir. A entidade não declara um índice único composto para essa combinação; a prevenção de duplicidade está implementada nessa operação transacional.
 
-| método | para que serve |
+## Camada de dados
+
+### AppDatabase
+
+- Banco: medilembrete_db.
+- Versão atual: **4**.
+- Expõe os DAOs de medicamentos, horários e registros de dose.
+- Disponibiliza AppDatabase.executor, um executor compartilhado para operações síncronas em segundo plano.
+- Não utiliza fallbackToDestructiveMigration().
+
+### Migrações
+
+O banco declara duas migrações:
+
+- MIGRATION_2_3
+- MIGRATION_3_4
+
+Ambas chamam garantirColunasDaInterface(), que consulta PRAGMA table_info(medicamentos) e adiciona somente as colunas ausentes. Essa verificação foi criada porque diferentes esquemas circularam durante o desenvolvimento nas versões 2 e 3.
+
+**Limite atual:** não há uma migração declarada da versão 1 para a versão 2. Caso exista uma instalação distribuída com banco v1, será necessário implementar e testar esse caminho antes de atualizar essa instalação para a versão atual.
+
+### Repositórios e DAOs
+
+- **MedicamentoRepository** coordena cadastro e edição do medicamento com seus horários. As alterações nas duas tabelas são executadas em uma transação, no executor de segundo plano.
+- **RegistroDoseRepository** gera doses do dia, consulta agenda e histórico e atualiza o status das doses. As escritas são executadas em segundo plano e podem retornar resultados por callback.
+- **DAOs** concentram as consultas e operações SQL. Consultas que retornam LiveData podem ser observadas pela interface; consultas síncronas e escritas devem ocorrer em uma thread de trabalho. Algumas telas observam consultas simples diretamente dos DAOs, enquanto operações que coordenam várias tabelas passam pelos repositórios.
+
+### Geração de doses
+
+GeradorDeDoses concentra cálculos de data e horário sem depender do Android ou do banco. Entre seus métodos estão:
+
+- inicioDoDia(instante) e inicioDoDiaSeguinte(instante): limites do dia consultado.
+- instanteDaDose(dia, "HH:mm"): combina uma data com um horário válido.
+- instantesDoDia(dia, horarios): converte e ordena horários, removendo repetições.
+- tratamentoAtivoEm(dataInicio, dataFim, instante): verifica se o tratamento cobre o instante.
+
+RegistroDoseRepository.gerarDosesDoDia(dia, callback) consulta os tratamentos que cruzam o dia, converte os horários válidos e tenta inserir cada dose como PENDENTE. Uma dose já existente é ignorada, preservando seu status.
+
+## Consultas e operações de dose
+
+| Operação | Finalidade |
 |---|---|
-| `listarPorPeriodo(inicio, fim)` | agenda do dia (Tela 1) e histórico por período (Tela 6) |
-| `contarPorStatusNoPeriodo(status, inicio, fim)` | contadores "Tomados hoje" e "Pendentes" da Tela 1 |
-| `proximaDosePendente(agora)` | card "Próximo lembrete" da Tela 1 e o alarme da Tela 7 |
-| `pendentesAtrasadas(limite)` | marcar como PERDIDO as doses cujo horário já passou |
-| `historicoPorMedicamento(id)` / `historicoCompleto()` | Tela 6 (Histórico) |
+| listarPorPeriodo(inicio, fim) | Agenda e histórico por intervalo |
+| contarPorStatusNoPeriodo(status, inicio, fim) | Contadores de doses tomadas, pendentes ou perdidas |
+| proximaDosePendente(agora) | Localiza a próxima dose pendente |
+| historicoPorMedicamento(id) / historicoCompleto() | Consulta do histórico |
+| inserirSeNaoExistir(dose) | Evita duplicação na geração da agenda |
+| marcarComoTomada(id, instante) | Marca uma dose como tomada sem sobrescrever uma já tomada |
+| marcarDoseDoAlarmeComoTomada(...) | Confirma a dose acionada pelo lembrete |
+| marcarPendentesAtrasadasComoPerdidas(limite) | Atualiza doses pendentes cujo horário já passou |
 
-## Próximos passos sugeridos
+## Melhorias técnicas recomendadas
 
-1. Rodar `Gradle Sync` no Android Studio para baixar as dependências do Room.
-2. Criar as telas de cadastro/detalhes chamando os DAOs através do `executor` (nunca na main thread).
-3. **Antes de entregar o app para uso real, trocar `fallbackToDestructiveMigration()` por `Migration`s** — senão os dados do usuário são apagados a cada atualização de esquema.
-4. Gerar os registros de dose a partir dos `horarios` de cada medicamento ativo, combinando o "HH:mm" com a data do dia para formar `data_hora_programada`.
+1. Habilitar a exportação dos esquemas Room e versioná-los para facilitar a revisão das migrações.
+2. Criar testes instrumentados específicos para as migrações 2→3 e 3→4, inclusive para os dois formatos de esquema da versão 3.
+3. Avaliar um índice único composto em (medicamento_id, data_hora_programada), com migração e tratamento de conflitos, para reforçar a prevenção de duplicidade também no nível do banco.
+4. Implementar uma migração 1→2 caso seja confirmada a existência de instalações antigas nessa versão.
+5. Validar os fluxos de persistência e agendamento em emuladores e aparelhos com diferentes versões do Android.
