@@ -1,31 +1,35 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout
-    xmlns:android="http://schemas.android.com/apk/res/android"
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:orientation="vertical"
-    android:background="#F0F4FF">
+    android:background="#F5F7FA">
+
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical"
-        android:padding="24dp"
+        android:paddingStart="24dp"
+        android:paddingEnd="24dp"
+        android:paddingTop="22dp"
+        android:paddingBottom="18dp"
         android:background="#FFFFFF">
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="Histórico"
-            android:textColor="#0F172A"
+            android:textColor="#1E293B"
             android:textSize="25sp"
             android:textStyle="bold"/>
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="Registro de doses"
-            android:textColor="#94A3B8"
+            android:text="Acompanhe as doses do seu tratamento"
+            android:textColor="#64748B"
             android:textSize="13sp"
             android:layout_marginTop="4dp"/>
     </LinearLayout>
+
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
@@ -33,18 +37,32 @@
         android:paddingStart="18dp"
         android:paddingEnd="18dp"
         android:paddingTop="16dp"
-        android:paddingBottom="12dp">
-        <TextView
-            android:id="@+id/txtAdesao"
+        android:paddingBottom="10dp">
+        <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:orientation="vertical"
             android:padding="18dp"
-            android:background="#1A4FBF"
-            android:text="Adesão ao tratamento\n0%"
-            android:textColor="#FFFFFF"
-            android:textSize="18sp"
-            android:textStyle="bold"/>
+            android:background="@drawable/bg_card_medicamento">
+            <TextView
+                android:id="@+id/txtAdesao"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="0% de adesão"
+                android:textColor="#26345D"
+                android:textSize="24sp"
+                android:textStyle="bold"/>
+            <TextView
+                android:id="@+id/txtResumoHistorico"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="5dp"
+                android:text="0 doses tomadas · 0 doses perdidas"
+                android:textColor="#64748B"
+                android:textSize="13sp"/>
+        </LinearLayout>
     </LinearLayout>
+
     <ScrollView
         android:layout_width="match_parent"
         android:layout_height="0dp"
@@ -58,6 +76,7 @@
             android:paddingEnd="18dp"
             android:paddingBottom="20dp"/>
     </ScrollView>
+
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="64dp"
@@ -74,18 +93,10 @@
             android:orientation="vertical"
             android:clickable="true"
             android:focusable="true">
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="⌂"
-                android:textSize="22sp"
-                android:textColor="#94A3B8"/>
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="Início"
-                android:textSize="11sp"
-                android:textColor="#94A3B8"/>
+            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:text="⌂" android:textSize="22sp" android:textColor="#94A3B8"/>
+            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:text="Início" android:textSize="11sp" android:textColor="#94A3B8"/>
         </LinearLayout>
         <LinearLayout
             android:id="@+id/menuMedicamentos"
@@ -96,18 +107,10 @@
             android:orientation="vertical"
             android:clickable="true"
             android:focusable="true">
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="▣"
-                android:textSize="21sp"
-                android:textColor="#94A3B8"/>
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="Medicamentos"
-                android:textSize="11sp"
-                android:textColor="#94A3B8"/>
+            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:text="▣" android:textSize="21sp" android:textColor="#94A3B8"/>
+            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:text="Medicamentos" android:textSize="11sp" android:textColor="#94A3B8"/>
         </LinearLayout>
         <LinearLayout
             android:id="@+id/menuHistorico"
@@ -118,18 +121,10 @@
             android:orientation="vertical"
             android:clickable="true"
             android:focusable="true">
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="◷"
-                android:textSize="21sp"
-                android:textColor="#1A4FBF"/>
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="Histórico"
-                android:textSize="11sp"
-                android:textStyle="bold"
+            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:text="◷" android:textSize="21sp" android:textColor="#1A4FBF"/>
+            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:text="Histórico" android:textSize="11sp" android:textStyle="bold"
                 android:textColor="#1A4FBF"/>
         </LinearLayout>
     </LinearLayout>
