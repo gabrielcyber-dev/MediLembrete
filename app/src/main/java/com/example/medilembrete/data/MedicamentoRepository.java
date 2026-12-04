@@ -1,11 +1,18 @@
 package com.example.medilembrete.data;
 
+import android.util.Log;
+
 import androidx.annotation.NonNull;
+import androidx.annotation.WorkerThread;
 
 import com.example.medilembrete.data.entity.Horario;
 import com.example.medilembrete.data.entity.Medicamento;
+import com.example.medilembrete.data.entity.RegistroDose;
 
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
 
 /**
  * Coordena operações de medicamentos que envolvem mais de uma tabela.
@@ -17,6 +24,9 @@ public class MedicamentoRepository {
 
     public interface Callback {
         void aoConcluir(long medicamentoId);
+
+        default void aoFalhar(RuntimeException erro) {
+        }
     }
 
     private final AppDatabase database;
@@ -31,23 +41,12 @@ public class MedicamentoRepository {
             Callback callback
     ) {
         validar(medicamento, horarios);
-
-        AppDatabase.executor.execute(() -> {
-            final long[] novoId = new long[1];
-
-            // O medicamento e seus horários são gravados juntos: ou tudo salva, ou nada salva.
-            database.runInTransaction(() -> {
-                novoId[0] = database.medicamentoDao().inserir(medicamento);
-
-                for (String horario : horarios) {
-                    database.horarioDao().inserir(new Horario(novoId[0], horario));
-                }
-            });
-
-            if (callback != null) {
-                callback.aoConcluir(novoId[0]);
-            }
-        });
+        Set<String> agenda = new LinkedHashSet<>(horarios);
+        executar(() -> database.runInTransaction(() -> {
+            long id = database.medicamentoDao().inserir(medicamento);
+            inserirHorarios(id, agenda);
+            return id;
+        }), callback);
     }
 
     public void atualizar(
@@ -56,26 +55,59 @@ public class MedicamentoRepository {
             Callback callback
     ) {
         validar(medicamento, horarios);
-
-        if (medicamento.getId() <= 0) {
+        long id = medicamento.getId();
+        if (id <= 0) {
             throw new IllegalArgumentException("Medicamento inválido para edição.");
         }
 
-        AppDatabase.executor.execute(() -> {
-            // Substitui os horários na mesma transação para evitar dados parciais.
-            database.runInTransaction(() -> {
-                database.medicamentoDao().atualizar(medicamento);
-                database.horarioDao().excluirTodosDoMedicamento(medicamento.getId());
+        Set<String> agenda = new LinkedHashSet<>(horarios);
+        executar(() -> database.runInTransaction(() -> {
+            if (database.medicamentoDao().atualizar(medicamento) == 0) {
+                throw new IllegalStateException("Medicamento não encontrado.");
+            }
+            database.horarioDao().excluirTodosDoMedicamento(id);
+            inserirHorarios(id, agenda);
 
-                for (String horario : horarios) {
-                    database.horarioDao().inserir(
-                            new Horario(medicamento.getId(), horario)
-                    );
+            // Preserva doses concluídas e as pendentes que continuam na agenda.
+            database.registroDoseDao().excluirPendentesForaDoTratamento(id,
+                    medicamento.getDataInicio(), medicamento.getDataFim());
+            List<String> horariosValidos = new ArrayList<>(agenda);
+            for (RegistroDose dose
+                    : database.registroDoseDao().pendentesDoMedicamento(id)) {
+                long instante = dose.getDataHoraProgramada();
+                if (!GeradorDeDoses.instantesDoDia(instante, horariosValidos).contains(instante)) {
+                    database.registroDoseDao().excluirPendente(dose.getId());
                 }
-            });
+            }
+            return id;
+        }), callback);
+    }
 
+    private void inserirHorarios(long medicamentoId, Set<String> horarios) {
+        for (String horario : horarios) {
+            database.horarioDao().inserir(new Horario(medicamentoId, horario));
+        }
+    }
+
+    private interface Gravacao {
+        @WorkerThread
+        long executar();
+    }
+
+    private void executar(Gravacao gravacao, Callback callback) {
+        AppDatabase.executor.execute(() -> {
+            long id;
+            try {
+                id = gravacao.executar();
+            } catch (RuntimeException erro) {
+                Log.e("MedicamentoRepository", "Falha na gravação", erro);
+                if (callback != null) {
+                    callback.aoFalhar(erro);
+                }
+                return;
+            }
             if (callback != null) {
-                callback.aoConcluir(medicamento.getId());
+                callback.aoConcluir(id);
             }
         });
     }
@@ -91,5 +123,6 @@ public class MedicamentoRepository {
         if (horarios == null || horarios.isEmpty()) {
             throw new IllegalArgumentException("Selecione um horário inicial.");
         }
+        GeradorDeDoses.instantesDoDia(medicamento.getDataInicio(), horarios);
     }
 }

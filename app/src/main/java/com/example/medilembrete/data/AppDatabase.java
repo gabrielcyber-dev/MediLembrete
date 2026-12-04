@@ -40,13 +40,11 @@ import java.util.concurrent.Executors;
 public abstract class AppDatabase extends RoomDatabase {
 
     private static final String NOME_BANCO = "medilembrete_db";
-    private static final int QUANTIDADE_THREADS = 4;
 
     private static volatile AppDatabase instancia;
 
-    /** Executor compartilhado para operações de banco fora da interface. */
-    public static final ExecutorService executor =
-            Executors.newFixedThreadPool(QUANTIDADE_THREADS);
+    /** Serializa alterações da agenda e seus efeitos no AlarmManager. */
+    public static final ExecutorService executor = Executors.newSingleThreadExecutor();
 
     public abstract MedicamentoDao medicamentoDao();
 

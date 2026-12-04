@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <ScrollView
     xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/scrollFormulario"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:fillViewport="true"
@@ -19,8 +20,9 @@
             android:paddingBottom="18dp">
             <TextView
                 android:id="@+id/btnVoltar"
-                android:layout_width="42dp"
-                android:layout_height="42dp"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:contentDescription="@string/voltar"
                 android:gravity="center"
                 android:text="‹"
                 android:textSize="30sp"
@@ -106,6 +108,7 @@
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
+            android:labelFor="@id/etNome"
             android:text="Nome do medicamento *"
             android:textColor="#586482"
             android:textSize="13sp"
@@ -119,6 +122,7 @@
             android:background="@drawable/bg_edittext"
             android:paddingHorizontal="14dp"
             android:hint="Ex.: Losartana"
+            android:inputType="textCapWords"
             android:singleLine="true"
             android:textColor="#26345D"
             android:textSize="16sp"/>
@@ -212,6 +216,7 @@
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
+            android:labelFor="@id/etDosagem"
             android:text="Dosagem *"
             android:textColor="#586482"
             android:textSize="13sp"
@@ -227,11 +232,13 @@
             android:hint="Ex.: 250 mg, 10 ml, 10 UI"
             android:singleLine="true"
             android:textColor="#26345D"
-            android:textSize="16sp"/>
+            android:textSize="16sp"
+            android:inputType="textCapSentences"/>
         <TextView
             android:id="@+id/tvUnidadeQuantidade"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
+            android:labelFor="@id/etQuantidade"
             android:text="Quantidade por dose (comprimidos) *"
             android:textColor="#586482"
             android:textSize="13sp"
@@ -379,6 +386,7 @@
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
+            android:labelFor="@id/etObservacoes"
             android:text="Observações"
             android:textColor="#35416A"
             android:textStyle="bold"
@@ -399,7 +407,8 @@
         <Button
             android:id="@+id/btnSalvar"
             android:layout_width="match_parent"
-            android:layout_height="56dp"
+            android:layout_height="wrap_content"
+            android:minHeight="56dp"
             android:layout_marginBottom="24dp"
             android:background="@drawable/bg_botao_arredondado"
             android:text="✓  Salvar medicamento"

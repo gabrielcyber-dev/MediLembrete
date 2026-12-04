@@ -298,19 +298,19 @@ public class RegistroDoseDaoTest {
     @Test
     public void marcarPendentesAtrasadasComoPerdidas_soAfetaAsPendentesComHorarioPassado() {
         long medicamentoId = inserirMedicamento("Losartana");
-        long idAtrasada = registroDoseDao.inserir(
+        registroDoseDao.inserir(
                 new RegistroDose(medicamentoId, hojeAs(8), null, StatusDose.PENDENTE));
-        long idTomada = registroDoseDao.inserir(
+        registroDoseDao.inserir(
                 new RegistroDose(medicamentoId, hojeAs(9), hojeAs(9), StatusDose.TOMADO));
-        long idFutura = registroDoseDao.inserir(
+        registroDoseDao.inserir(
                 new RegistroDose(medicamentoId, hojeAs(20), null, StatusDose.PENDENTE));
 
         int alteradas = registroDoseDao.marcarPendentesAtrasadasComoPerdidas(hojeAs(12));
 
         assertEquals(1, alteradas);
-        assertEquals(StatusDose.PERDIDO, registroDoseDao.buscarPorIdSync(idAtrasada).getStatus());
-        assertEquals(StatusDose.TOMADO, registroDoseDao.buscarPorIdSync(idTomada).getStatus());
-        assertEquals(StatusDose.PENDENTE, registroDoseDao.buscarPorIdSync(idFutura).getStatus());
+        assertEquals(StatusDose.PERDIDO, registroDoseDao.buscarDoseNoInstante(medicamentoId, hojeAs(8)).getStatus());
+        assertEquals(StatusDose.TOMADO, registroDoseDao.buscarDoseNoInstante(medicamentoId, hojeAs(9)).getStatus());
+        assertEquals(StatusDose.PENDENTE, registroDoseDao.buscarDoseNoInstante(medicamentoId, hojeAs(20)).getStatus());
     }
 
 
@@ -361,3 +361,21 @@ public class RegistroDoseDaoTest {
         assertNotNull(perdida);
         assertEquals(StatusDose.PERDIDO, perdida.getStatus());
     }
+
+    @Test
+    public void confirmarDepoisDoAdiamento_atualizaApenasADoseProgramada() {
+        long medicamentoId = inserirMedicamento("Losartana");
+        long programada = hojeAs(8);
+        long adiada = programada + 5 * 60_000L;
+        long id = registroDoseDao.inserirSeNaoExistir(
+                new RegistroDose(medicamentoId, programada, null, StatusDose.PENDENTE));
+
+        assertEquals(1, registroDoseDao.marcarDoseDoAlarmeComoTomada(medicamentoId, programada, adiada));
+        assertEquals(0, registroDoseDao.marcarDoseDoAlarmeComoTomada(medicamentoId, programada, adiada + 1));
+        RegistroDose dose = registroDoseDao.buscarDoseNoInstante(medicamentoId, programada);
+        assertEquals(id, dose.getId());
+        assertEquals(StatusDose.TOMADO, dose.getStatus());
+        assertEquals(Long.valueOf(adiada), dose.getDataHoraRegistro());
+        assertNull(registroDoseDao.buscarDoseNoInstante(medicamentoId, adiada));
+    }
+}

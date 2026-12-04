@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <style
-        name="AppTheme"
+        name="AppTheme.Base"
         parent="Theme.AppCompat.Light.NoActionBar">
         <item
             name="android:fontFamily">
@@ -20,16 +20,11 @@
             #F0F4FF
         </item>
         <item
-            name="android:navigationBarColor">
-            #FFFFFF
-        </item>
-        <item
             name="android:windowActionModeOverlay">
             true
         </item>
-        <item
-            name="android:windowLightNavigationBar">
-            true
-        </item>
+    </style>
+    <style name="AppTheme" parent="AppTheme.Base">
+        <item name="android:navigationBarColor">#26345D</item>
     </style>
 </resources>

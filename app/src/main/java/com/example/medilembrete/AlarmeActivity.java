@@ -31,7 +31,17 @@ public class AlarmeActivity extends Activity {
 
         prepararJanela();
 
-        Intent dados = getIntent();
+        exibirAlerta(getIntent());
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        exibirAlerta(intent);
+    }
+
+    private void exibirAlerta(Intent dados) {
         medicamentoId = dados.getLongExtra("medicamento_id", -1);
         instanteProgramado = dados.getLongExtra("instante", System.currentTimeMillis());
         horario = dados.getStringExtra("horario");

@@ -2,6 +2,7 @@ package com.example.medilembrete.data;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
@@ -144,5 +145,70 @@ public class GeradorDeDosesTest {
                 GeradorDeDoses.tratamentoAtivoEm(inicio, fim, fim));
         assertFalse("depois do fim",
                 GeradorDeDoses.tratamentoAtivoEm(inicio, fim, fim + 1));
+    }
+
+    @Test
+    public void horariosDoCiclo_preservaMinutosAoCruzarMeiaNoite() {
+        assertEquals(Arrays.asList("23:50", "07:50", "15:50"),
+                GeradorDeDoses.horariosDoCiclo("23:50", 8));
+    }
+
+    @Test(expected = IllegalArgumentException.class)
+    public void horariosDoCiclo_rejeitaIntervaloQueNaoDivideODia() {
+        GeradorDeDoses.horariosDoCiclo("23:50", 5);
+    }
+
+    @Test
+    public void proximaOcorrencia_consideraInicioFuturoEMeiaNoite() {
+        long agora = GeradorDeDoses.instanteDaDose(instanteDeReferencia(), "23:59");
+        long meiaNoite = GeradorDeDoses.inicioDoDiaSeguinte(agora);
+
+        assertEquals(Long.valueOf(meiaNoite),
+                GeradorDeDoses.proximaOcorrencia(agora, meiaNoite, meiaNoite, "00:00"));
+        assertNull(GeradorDeDoses.proximaOcorrencia(agora, meiaNoite, meiaNoite, "00:01"));
+        assertEquals(Long.valueOf(GeradorDeDoses.inicioDoDiaSeguinte(meiaNoite)),
+                GeradorDeDoses.proximaOcorrencia(agora, meiaNoite + 1, null, "00:00"));
+    }
+
+    @Test
+    public void identidadeDaDose_usaInstanteProgramadoQuandoAdiamentoCruzaMeiaNoite() {
+        long programada = GeradorDeDoses.instanteDaDose(instanteDeReferencia(), "23:58");
+        long disparoAdiado = programada + TimeUnit.MINUTES.toMillis(5);
+
+        assertTrue(GeradorDeDoses.pertenceAoHorario(programada, "23:58"));
+        assertFalse(GeradorDeDoses.pertenceAoHorario(disparoAdiado, "23:58"));
+        assertEquals(3, comoCalendar(disparoAdiado).get(Calendar.MINUTE));
+    }
+
+    @Test
+    public void proximaOcorrencia_pulaDoseJaDisparada() {
+        long agora = GeradorDeDoses.instanteDaDose(instanteDeReferencia(), "08:00");
+        long amanha = GeradorDeDoses.inicioDoDiaSeguinte(agora);
+
+        assertEquals(Long.valueOf(GeradorDeDoses.instanteDaDose(amanha, "08:00")),
+                GeradorDeDoses.proximaOcorrencia(agora, agora, null, "08:00"));
+    }
+
+    @Test
+    public void fimPorDuracao_mantemHoraLocalNaMudancaDeHorario() {
+        java.util.TimeZone anterior = java.util.TimeZone.getDefault();
+        try {
+            java.util.TimeZone.setDefault(java.util.TimeZone.getTimeZone("America/New_York"));
+            Calendar inicio = Calendar.getInstance();
+            inicio.clear();
+            inicio.set(2026, Calendar.MARCH, 7, 18, 0);
+            long fim = GeradorDeDoses.fimPorDuracao(inicio.getTimeInMillis(), 1);
+
+            assertEquals(8, comoCalendar(fim).get(Calendar.DAY_OF_MONTH));
+            assertEquals(18, comoCalendar(fim).get(Calendar.HOUR_OF_DAY));
+            assertEquals(TimeUnit.HOURS.toMillis(23), fim - inicio.getTimeInMillis());
+        } finally {
+            java.util.TimeZone.setDefault(anterior);
+        }
+    }
+
+    @Test(expected = IllegalArgumentException.class)
+    public void fimPorDuracao_rejeitaZero() {
+        GeradorDeDoses.fimPorDuracao(instanteDeReferencia(), 0);
     }
 }

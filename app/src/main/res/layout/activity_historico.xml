@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:orientation="vertical"
@@ -97,7 +98,7 @@
             android:orientation="vertical"
             android:clickable="true"
             android:focusable="true">
-            <ImageView android:layout_width="24dp" android:layout_height="24dp" android:src="@drawable/ic_ui_home" android:tint="#94A3B8" android:importantForAccessibility="no"/>
+            <ImageView android:layout_width="24dp" android:layout_height="24dp" android:src="@drawable/ic_ui_home" app:tint="#94A3B8" android:importantForAccessibility="no"/>
             <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
                 android:text="Início" android:textSize="11sp" android:textColor="#94A3B8"/>
         </LinearLayout>
@@ -111,7 +112,7 @@
             android:orientation="vertical"
             android:clickable="true"
             android:focusable="true">
-            <ImageView android:layout_width="24dp" android:layout_height="24dp" android:src="@drawable/ic_ui_pill" android:tint="#94A3B8" android:importantForAccessibility="no"/>
+            <ImageView android:layout_width="24dp" android:layout_height="24dp" android:src="@drawable/ic_ui_pill" app:tint="#94A3B8" android:importantForAccessibility="no"/>
             <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
                 android:text="Medicamentos" android:textSize="11sp" android:textColor="#94A3B8"/>
         </LinearLayout>
@@ -125,7 +126,7 @@
             android:orientation="vertical"
             android:clickable="true"
             android:focusable="true">
-            <ImageView android:layout_width="24dp" android:layout_height="24dp" android:src="@drawable/ic_ui_history" android:tint="#1247BE" android:importantForAccessibility="no"/>
+            <ImageView android:layout_width="24dp" android:layout_height="24dp" android:src="@drawable/ic_ui_history" app:tint="#1247BE" android:importantForAccessibility="no"/>
             <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
                 android:text="Histórico" android:textSize="11sp" android:textStyle="bold"
                 android:textColor="#1A4FBF"/>

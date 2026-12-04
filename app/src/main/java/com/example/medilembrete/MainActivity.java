@@ -4,6 +4,7 @@ import android.Manifest;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
+import android.graphics.Typeface;
 import android.os.Build;
 import android.os.Bundle;
 import android.view.View;
@@ -16,6 +17,7 @@ import android.widget.TextView;
 import androidx.appcompat.app.AppCompatActivity;
 
 import com.example.medilembrete.data.AppDatabase;
+import com.example.medilembrete.data.GeradorDeDoses;
 import com.example.medilembrete.data.RegistroDoseRepository;
 import com.example.medilembrete.data.entity.Medicamento;
 import com.example.medilembrete.data.entity.RegistroDose;
@@ -47,7 +49,9 @@ public class MainActivity extends AppCompatActivity {
 
     private final android.os.Handler relogio = new android.os.Handler(android.os.Looper.getMainLooper());
     private final Runnable atualizarRelogio = new Runnable() {
+        @Override
         public void run() {
+            atualizarDia();
             atualizarProximo();
             relogio.postDelayed(this, 15000);
         }
@@ -115,47 +119,7 @@ public class MainActivity extends AppCompatActivity {
         txtProximoLembrete = findViewById(R.id.txtProximoLembrete);
         listaDosesHoje = findViewById(R.id.listaDosesHoje);
 
-        TextView txtSaudacao = findViewById(R.id.txtSaudacao);
-        TextView txtDataAtual = findViewById(R.id.txtDataAtual);
-        atualizarCabecalho(txtSaudacao, txtDataAtual);
-
-        AppDatabase db = AppDatabase.getInstance(this);
-
-        // Gera a agenda do dia sem transformar automaticamente doses antigas em perdidas.
-        // A dose só muda para PERDIDO quando o usuário remove explicitamente o aviso da central.
-        RegistroDoseRepository dosesRepository = new RegistroDoseRepository(db);
-        long agora = System.currentTimeMillis();
-        dosesRepository.gerarDosesDoDia(agora, null);
-
-        // LiveData atualiza a tela automaticamente quando o banco muda.
-        db.medicamentoDao().listarTodos().observe(this, this::mostrarMedicamentos);
-
-        Calendar inicio = Calendar.getInstance();
-        inicio.set(Calendar.HOUR_OF_DAY, 0);
-        inicio.set(Calendar.MINUTE, 0);
-        inicio.set(Calendar.SECOND, 0);
-        inicio.set(Calendar.MILLISECOND, 0);
-        long inicioDia = inicio.getTimeInMillis();
-
-        Calendar fim = (Calendar) inicio.clone();
-        fim.add(Calendar.DAY_OF_MONTH, 1);
-        long fimDia = fim.getTimeInMillis();
-
-        db.registroDoseDao()
-                .contarPorStatusNoPeriodo(StatusDose.TOMADO, inicioDia, fimDia)
-                .observe(this, quantidade -> txtTomadosHoje.setText(
-                        String.valueOf(quantidade == null ? 0 : quantidade)));
-
-        db.registroDoseDao()
-                .contarPorStatusNoPeriodo(StatusDose.PENDENTE, inicioDia, fimDia)
-                .observe(this, quantidade -> txtPendentesHoje.setText(
-                        String.valueOf(quantidade == null ? 0 : quantidade)));
-
-        db.registroDoseDao().listarPorPeriodo(inicioDia, fimDia)
-                .observe(this, doses -> {
-                    dosesHoje = doses == null ? new ArrayList<>() : doses;
-                    renderizarAgendaDoDia();
-                });
+        AppDatabase.getInstance(this).medicamentoDao().listarTodos().observe(this, this::mostrarMedicamentos);
 
         findViewById(R.id.menuInicio).setOnClickListener(view -> {
             // A aba atual já é Início.
@@ -177,10 +141,6 @@ public class MainActivity extends AppCompatActivity {
         super.onResume();
         relogio.removeCallbacks(atualizarRelogio);
         atualizarRelogio.run();
-        Calendar amanha = Calendar.getInstance();
-        amanha.add(Calendar.DAY_OF_MONTH, 1);
-        new RegistroDoseRepository(AppDatabase.getInstance(this)).gerarDosesDoDia(amanha.getTimeInMillis(), null);
-
         // Ao voltar das configurações, refaz os alarmes com a permissão recém-concedida.
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             android.app.AlarmManager alarmManager =
@@ -190,6 +150,42 @@ public class MainActivity extends AppCompatActivity {
                 AgendadorNotificacoes.reagendarTodos(this);
             }
         }
+    }
+
+    private long diaObservado = Long.MIN_VALUE;
+    private androidx.lifecycle.LiveData<Integer> tomadasObservadas;
+    private androidx.lifecycle.LiveData<Integer> pendentesObservadas;
+    private androidx.lifecycle.LiveData<List<RegistroDose>> agendaObservada;
+
+    private void atualizarDia() {
+        long agora = System.currentTimeMillis();
+        long dia = GeradorDeDoses.inicioDoDia(agora);
+        if (dia == diaObservado) {
+            return;
+        }
+        diaObservado = dia;
+
+        if (agendaObservada != null) {
+            tomadasObservadas.removeObservers(this);
+            pendentesObservadas.removeObservers(this);
+            agendaObservada.removeObservers(this);
+        }
+        atualizarCabecalho(findViewById(R.id.txtSaudacao), findViewById(R.id.txtDataAtual));
+        RegistroDoseRepository doses = new RegistroDoseRepository(AppDatabase.getInstance(this));
+        doses.gerarDosesDoDia(dia, null);
+        doses.gerarDosesDoDia(GeradorDeDoses.inicioDoDiaSeguinte(dia), null);
+        tomadasObservadas = doses.tomadasNoDia(dia);
+        pendentesObservadas = doses.pendentesNoDia(dia);
+        agendaObservada = doses.dosesDoDia(dia);
+
+        tomadasObservadas.observe(this, quantidade ->
+                txtTomadosHoje.setText(String.valueOf(quantidade == null ? 0 : quantidade)));
+        pendentesObservadas.observe(this, quantidade ->
+                txtPendentesHoje.setText(String.valueOf(quantidade == null ? 0 : quantidade)));
+        agendaObservada.observe(this, registros -> {
+            dosesHoje = registros == null ? new ArrayList<>() : registros;
+            renderizarAgendaDoDia();
+        });
     }
 
     private void mostrarMedicamentos(List<Medicamento> medicamentos) {
@@ -276,7 +272,7 @@ public class MainActivity extends AppCompatActivity {
         horario.setText(formatoHora.format(dose.getDataHoraProgramada()));
         horario.setTextColor(Color.rgb(15, 23, 42));
         horario.setTextSize(16);
-        horario.setTypeface(null, 1);
+        horario.setTypeface(null, Typeface.BOLD);
         informacoes.addView(horario);
 
         Medicamento medicamento = medicamentosPorId.get(dose.getMedicamentoId());
@@ -304,7 +300,7 @@ public class MainActivity extends AppCompatActivity {
         status.setText(textoStatus);
         status.setTextColor(corStatus);
         status.setTextSize(12);
-        status.setTypeface(null, 1);
+        status.setTypeface(null, Typeface.BOLD);
         status.setGravity(Gravity.CENTER);
         status.setPadding(dp(10), dp(7), dp(10), dp(7));
 
@@ -369,7 +365,7 @@ public class MainActivity extends AppCompatActivity {
         nome.setText(medicamento.getNome());
         nome.setTextColor(Color.rgb(15, 23, 42));
         nome.setTextSize(16);
-        nome.setTypeface(null, 1);
+        nome.setTypeface(null, Typeface.BOLD);
         informacoes.addView(nome);
 
         String dosagem = medicamento.getDosagem() == null ? "" : medicamento.getDosagem();

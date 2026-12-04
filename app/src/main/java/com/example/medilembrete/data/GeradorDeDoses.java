@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.Calendar;
 import java.util.Collections;
 import java.util.List;
+import java.util.Locale;
 
 /**
  * Cálculos de agenda de doses, sem depender do Android nem do banco
@@ -45,6 +46,15 @@ public final class GeradorDeDoses {
      * @throws IllegalArgumentException se o horário não estiver em "HH:mm" válido
      */
     public static long instanteDaDose(long diaQualquer, String horarioHHmm) {
+        int minutos = minutosDoHorario(horarioHHmm);
+        Calendar c = Calendar.getInstance();
+        c.setTimeInMillis(inicioDoDia(diaQualquer));
+        c.set(Calendar.HOUR_OF_DAY, minutos / 60);
+        c.set(Calendar.MINUTE, minutos % 60);
+        return c.getTimeInMillis();
+    }
+
+    private static int minutosDoHorario(String horarioHHmm) {
         if (horarioHHmm == null) {
             throw new IllegalArgumentException("Horário não informado");
         }
@@ -67,11 +77,7 @@ public final class GeradorDeDoses {
             throw new IllegalArgumentException("Horário fora da faixa: " + horarioHHmm);
         }
 
-        Calendar c = Calendar.getInstance();
-        c.setTimeInMillis(inicioDoDia(diaQualquer));
-        c.set(Calendar.HOUR_OF_DAY, hora);
-        c.set(Calendar.MINUTE, minuto);
-        return c.getTimeInMillis();
+        return hora * 60 + minuto;
     }
 
     /**
@@ -93,6 +99,47 @@ public final class GeradorDeDoses {
 
         Collections.sort(instantes);
         return instantes;
+    }
+
+    /** Verifica o instante programado, inclusive quando o aviso é adiado para outro dia. */
+    public static boolean pertenceAoHorario(long instanteProgramado, String horario) {
+        return instanteDaDose(instanteProgramado, horario) == instanteProgramado;
+    }
+
+    /** Horários recorrentes na ordem do ciclo, inclusive quando cruza a meia-noite. */
+    public static List<String> horariosDoCiclo(String horarioInicial, int intervaloHoras) {
+        if (intervaloHoras <= 0 || 24 % intervaloHoras != 0) {
+            throw new IllegalArgumentException("Intervalo inválido");
+        }
+
+        int minutosIniciais = minutosDoHorario(horarioInicial);
+        List<String> horarios = new ArrayList<>();
+        for (int hora = 0; hora < 24; hora += intervaloHoras) {
+            int minutos = (minutosIniciais + hora * 60) % 1440;
+            horarios.add(String.format(Locale.ROOT, "%02d:%02d", minutos / 60, minutos % 60));
+        }
+        return horarios;
+    }
+
+    /** O tratamento termina um número inteiro de dias civis após o início. */
+    public static long fimPorDuracao(long inicio, int dias) {
+        if (dias <= 0) {
+            throw new IllegalArgumentException("Informe uma duração maior que zero");
+        }
+        Calendar fim = Calendar.getInstance();
+        fim.setTimeInMillis(inicio);
+        fim.add(Calendar.DAY_OF_MONTH, dias);
+        return fim.getTimeInMillis();
+    }
+
+    /** Retorna a próxima dose dentro do tratamento, com início e fim inclusivos. */
+    public static Long proximaOcorrencia(long agora, long inicio, Long fim, String horario) {
+        long referencia = Math.max(agora, inicio);
+        long instante = instanteDaDose(referencia, horario);
+        if (instante <= agora || instante < inicio) {
+            instante = instanteDaDose(inicioDoDiaSeguinte(referencia), horario);
+        }
+        return tratamentoAtivoEm(inicio, fim, instante) ? instante : null;
     }
 
     /**

@@ -35,4 +35,7 @@ public interface HorarioDao {
 
     @Query("DELETE FROM horarios WHERE medicamento_id = :medicamentoId")
     void excluirTodosDoMedicamento(long medicamentoId);
+
+    @Query("SELECT EXISTS(SELECT 1 FROM horarios WHERE medicamento_id = :medicamentoId AND horario = :horario)")
+    boolean existeHorario(long medicamentoId, String horario);
 }

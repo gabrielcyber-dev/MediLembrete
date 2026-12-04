@@ -19,7 +19,7 @@ public interface MedicamentoDao {
     long inserir(Medicamento medicamento);
 
     @Update
-    void atualizar(Medicamento medicamento);
+    int atualizar(Medicamento medicamento);
 
     @Delete
     void excluir(Medicamento medicamento);

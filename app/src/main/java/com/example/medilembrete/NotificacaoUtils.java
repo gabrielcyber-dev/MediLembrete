@@ -14,8 +14,9 @@ public final class NotificacaoUtils {
     // Um ID novo permite aplicar as configurações atualizadas sem herdar o canal anterior.
     public static final String CHANNEL_ID = "medicamentos_popup_v4";
 
+    static final long[] PADRAO_VIBRACAO = {0, 900, 450, 900, 450};
+
     private NotificacaoUtils() {
-        // Classe utilitária: não deve ser instanciada.
     }
 
     public static void criarCanal(Context context) {
@@ -30,9 +31,8 @@ public final class NotificacaoUtils {
         );
         canal.setDescription("Avisos importantes dos horários de medicamentos");
 
-        // O canal permite vibração; o receptor mantém o padrão repetitivo até uma ação.
         canal.enableVibration(true);
-        canal.setVibrationPattern(new long[]{0, 900, 450, 900, 450});
+        canal.setVibrationPattern(PADRAO_VIBRACAO);
 
         // Prioriza o toque configurado como alarme no aparelho.
         Uri somAlarme = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM);

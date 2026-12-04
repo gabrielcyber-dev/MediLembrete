@@ -2,6 +2,8 @@ package com.example.medilembrete;
 
 import android.app.TimePickerDialog;
 import android.graphics.Color;
+import android.graphics.Typeface;
+import android.graphics.Rect;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
 import android.view.Gravity;
@@ -10,22 +12,21 @@ import android.widget.CheckBox;
 import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.RadioGroup;
+import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
 
 import androidx.appcompat.app.AppCompatActivity;
 
 import com.example.medilembrete.data.AppDatabase;
+import com.example.medilembrete.data.GeradorDeDoses;
 import com.example.medilembrete.data.MedicamentoRepository;
 import com.example.medilembrete.data.RegistroDoseRepository;
-import com.example.medilembrete.data.entity.Horario;
 import com.example.medilembrete.data.entity.Medicamento;
 
-import java.util.ArrayList;
 import java.util.Calendar;
 import java.util.List;
 import java.util.Locale;
-import java.util.concurrent.TimeUnit;
 
 /**
  * Formulário único para cadastrar e editar medicamentos.
@@ -67,7 +68,18 @@ public class CadastroMedicamentoActivity extends AppCompatActivity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_cadastro_medicamento);
-        InsetsUtils.aplicar(this);
+        InsetsUtils.aplicar(this, true);
+        ScrollView formulario = findViewById(R.id.scrollFormulario);
+        formulario.addOnLayoutChangeListener((view, left, top, right, bottom,
+                                               oldLeft, oldTop, oldRight, oldBottom) -> {
+            if (bottom - top >= oldBottom - oldTop) {
+                return;
+            }
+            if (formulario.findFocus() instanceof EditText) {
+                EditText campo = (EditText) formulario.findFocus();
+                campo.requestRectangleOnScreen(new Rect(0, 0, campo.getWidth(), campo.getHeight()));
+            }
+        });
 
         inicializarDependencias();
         vincularComponentes();
@@ -291,22 +303,7 @@ public class CadastroMedicamentoActivity extends AppCompatActivity {
      * A prévia e os horários persistidos usam exatamente a mesma regra.
      */
     private List<String> calcularHorarios() {
-        List<String> horarios = new ArrayList<>();
-        String[] partes = horarioInicial.split(":");
-        int minutosIniciais = Integer.parseInt(partes[0]) * 60
-                + Integer.parseInt(partes[1]);
-        int intervaloMinutos = intervaloSelecionado() * 60;
-        int quantidadeHorarios = 24 / intervaloSelecionado();
-
-        for (int indice = 0; indice < quantidadeHorarios; indice++) {
-            int totalMinutos = (minutosIniciais + indice * intervaloMinutos) % 1440;
-            horarios.add(String.format(
-                    Locale.getDefault(), "%02d:%02d",
-                    totalMinutos / 60, totalMinutos % 60
-            ));
-        }
-
-        return horarios;
+        return GeradorDeDoses.horariosDoCiclo(horarioInicial, intervaloSelecionado());
     }
 
     private void atualizarPreviaHorarios() {
@@ -337,7 +334,7 @@ public class CadastroMedicamentoActivity extends AppCompatActivity {
             textoHorario.setText(horario);
             textoHorario.setTextColor(Color.rgb(26, 79, 191));
             textoHorario.setTextSize(15);
-            textoHorario.setTypeface(null, 1);
+            textoHorario.setTypeface(null, Typeface.BOLD);
             card.addView(textoHorario);
         }
     }
@@ -376,7 +373,7 @@ public class CadastroMedicamentoActivity extends AppCompatActivity {
                 etDuracaoDias.setError("Informe a duração em dias ou marque contínua");
                 return;
             }
-            dataFim = dataInicioOriginal + TimeUnit.DAYS.toMillis(duracaoDias);
+            dataFim = GeradorDeDoses.fimPorDuracao(dataInicioOriginal, duracaoDias);
         }
 
         String observacoes = etObservacoes.getText().toString().trim();
@@ -399,44 +396,42 @@ public class CadastroMedicamentoActivity extends AppCompatActivity {
         }
 
         btnSalvar.setEnabled(false);
-        List<String> horarios = calcularHorarios();
+        Medicamento anterior = medicamentoOriginal;
 
         try {
-            MedicamentoRepository.Callback callback = idSalvo -> runOnUiThread(() -> {
-                Toast.makeText(
-                        this,
-                        estaEditando() ? "Medicamento atualizado!" : "Medicamento salvo!",
-                        Toast.LENGTH_SHORT
-                ).show();
-
-                RegistroDoseRepository dosesRepository =
-                        new RegistroDoseRepository(AppDatabase.getInstance(this));
-
-                Runnable gerarAgendaDoDia = () -> dosesRepository.gerarDosesDoDia(
-                        System.currentTimeMillis(),
-                        quantidadeGerada -> runOnUiThread(() -> {
-                            AgendadorNotificacoes.reagendarTodos(this);
-                            setResult(RESULT_OK);
-                            finish();
-                        })
-                );
-
-                if (estaEditando()) {
-                    // Mantém doses já tomadas/perdidas e substitui apenas as pendentes
-                    // pelos horários recém-salvos.
-                    AppDatabase.executor.execute(() -> {
-                        AppDatabase.getInstance(this).registroDoseDao()
-                                .excluirPendentesDoMedicamento(medicamentoId);
-                        runOnUiThread(gerarAgendaDoDia);
+            List<String> horarios = calcularHorarios();
+            MedicamentoRepository.Callback callback = new MedicamentoRepository.Callback() {
+                @Override
+                public void aoConcluir(long idSalvo) {
+                    if (estaEditando()) {
+                        AgendadorNotificacoes.cancelar(CadastroMedicamentoActivity.this, anterior);
+                    }
+                    long agora = System.currentTimeMillis();
+                    RegistroDoseRepository doses =
+                            new RegistroDoseRepository(AppDatabase.getInstance(CadastroMedicamentoActivity.this));
+                    doses.gerarDosesDoDia(agora, null);
+                    doses.gerarDosesDoDia(GeradorDeDoses.inicioDoDiaSeguinte(agora), null);
+                    AgendadorNotificacoes.reagendarTodos(CadastroMedicamentoActivity.this);
+                    runOnUiThread(() -> {
+                        Toast.makeText(CadastroMedicamentoActivity.this,
+                                estaEditando() ? "Medicamento atualizado!" : "Medicamento salvo!",
+                                Toast.LENGTH_SHORT).show();
+                        setResult(RESULT_OK);
+                        finish();
                     });
-                } else {
-                    gerarAgendaDoDia.run();
                 }
-            });
+
+                @Override
+                public void aoFalhar(RuntimeException erro) {
+                    runOnUiThread(() -> {
+                        btnSalvar.setEnabled(true);
+                        Toast.makeText(CadastroMedicamentoActivity.this,
+                                "Não foi possível salvar o medicamento.", Toast.LENGTH_LONG).show();
+                    });
+                }
+            };
 
             if (estaEditando()) {
-                // Cancela os PendingIntents que usam os horários antigos antes de gravar os novos.
-                AgendadorNotificacoes.cancelar(this, medicamentoOriginal);
                 repository.atualizar(medicamento, horarios, callback);
             } else {
                 repository.cadastrar(medicamento, horarios, callback);

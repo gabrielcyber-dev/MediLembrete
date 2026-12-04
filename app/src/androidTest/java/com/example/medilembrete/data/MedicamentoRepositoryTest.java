@@ -20,6 +20,7 @@ import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
+import java.util.Collections;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicLong;
@@ -55,7 +56,7 @@ public class MedicamentoRepositoryTest {
         CountDownLatch latch = new CountDownLatch(1);
         AtomicLong idGerado = new AtomicLong(-1);
 
-        repository.cadastrar(medicamento, id -> {
+        repository.cadastrar(medicamento, Collections.singletonList("08:00"), id -> {
             idGerado.set(id);
             latch.countDown();
         });
@@ -67,11 +68,12 @@ public class MedicamentoRepositoryTest {
 
         assertEquals("Losartana", salvo.getNome());
         assertNull(salvo.getDataFim());
+        assertEquals("08:00", db.horarioDao().listarPorMedicamentoSync(salvo.getId()).get(0).getHorario());
     }
 
     @Test(expected = IllegalArgumentException.class)
     public void cadastrar_nomeVazio_lancaExcecaoAntesDeGravar() {
         Medicamento invalido = new Medicamento("", "50 mg", 1, 1_700_000_000_000L, null, null);
-        repository.cadastrar(invalido, id -> { });
+        repository.cadastrar(invalido, Collections.singletonList("08:00"), id -> { });
     }
 }

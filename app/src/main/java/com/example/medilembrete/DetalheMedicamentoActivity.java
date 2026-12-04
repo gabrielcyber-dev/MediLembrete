@@ -2,6 +2,7 @@ package com.example.medilembrete;
 
 import android.content.Intent;
 import android.graphics.Color;
+import android.graphics.Typeface;
 import android.os.Bundle;
 import android.graphics.drawable.GradientDrawable;
 import android.view.Gravity;
@@ -77,7 +78,7 @@ public class DetalheMedicamentoActivity extends AppCompatActivity {
                 cartaoHorario.setText(horario.getHorario());
                 cartaoHorario.setTextColor(Color.rgb(38, 52, 93));
                 cartaoHorario.setTextSize(15);
-                cartaoHorario.setTypeface(null, 1);
+                cartaoHorario.setTypeface(null, Typeface.BOLD);
                 cartaoHorario.setGravity(Gravity.CENTER);
                 cartaoHorario.setPadding(dp(4), dp(10), dp(4), dp(10));
 
@@ -115,11 +116,17 @@ public class DetalheMedicamentoActivity extends AppCompatActivity {
             return;
         }
 
+        Medicamento excluido = medicamentoAtual;
         AppDatabase.executor.execute(() -> {
-            // Remove os alarmes antes de excluir o registro que os originou.
-            AgendadorNotificacoes.cancelar(this, medicamentoAtual);
-            database.medicamentoDao().excluir(medicamentoAtual);
-            runOnUiThread(this::finish);
+            try {
+                database.medicamentoDao().excluir(excluido);
+                AgendadorNotificacoes.cancelar(this, excluido);
+                runOnUiThread(this::finish);
+            } catch (RuntimeException erro) {
+                android.util.Log.e("DetalheMedicamento", "Falha na exclusão", erro);
+                runOnUiThread(() -> android.widget.Toast.makeText(this,
+                        "Não foi possível concluir a exclusão.", android.widget.Toast.LENGTH_LONG).show());
+            }
         });
     }
 

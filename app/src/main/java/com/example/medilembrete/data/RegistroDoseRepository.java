@@ -1,5 +1,7 @@
 package com.example.medilembrete.data;
 
+import android.util.Log;
+
 import androidx.annotation.NonNull;
 import androidx.lifecycle.LiveData;
 
@@ -14,24 +16,15 @@ import com.example.medilembrete.data.entity.StatusDose;
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * Registro de doses: gera a agenda do dia a partir dos horários de cada
- * medicamento ativo e movimenta o status de cada dose.
- *
- * As leituras devolvem LiveData e podem ser chamadas direto da tela, que passa
- * a se atualizar sozinha quando o banco muda. As escritas rodam em background
- * e avisam pelo callback - use runOnUiThread para mexer na interface a partir
- * dele.
- *
- * Atende a Tela 1 (contadores e próximo lembrete), a Tela 5 (registro de dose),
- * a Tela 6 (histórico) e dá ao lembrete da Tela 7 o horário a ser agendado.
- */
+/** Gera a agenda a partir dos horários cadastrados e atualiza o histórico das doses. */
 public class RegistroDoseRepository {
 
     /** Chamado numa thread de background - use runOnUiThread para mexer na UI. */
     public interface Callback<T> {
         void aoConcluir(T resultado);
     }
+
+    private static final String TAG = "RegistroDoseRepository";
 
     private final MedicamentoDao medicamentoDao;
     private final HorarioDao horarioDao;
@@ -43,22 +36,18 @@ public class RegistroDoseRepository {
         this.registroDoseDao = db.registroDoseDao();
     }
 
-    // ------------------------------------------------------------------
-    // Leituras - para a tela observar
-    // ------------------------------------------------------------------
-
     /** Doses programadas para o dia do instante informado, da mais cedo para a mais tarde. */
     public LiveData<List<RegistroDose>> dosesDoDia(long dia) {
         return registroDoseDao.listarPorPeriodo(
                 GeradorDeDoses.inicioDoDia(dia), GeradorDeDoses.inicioDoDiaSeguinte(dia));
     }
 
-    /** Quantas doses do dia já foram tomadas - contador "Tomados hoje" da Tela 1. */
+    /** Quantas doses do dia já foram tomadas. */
     public LiveData<Integer> tomadasNoDia(long dia) {
         return contarNoDia(StatusDose.TOMADO, dia);
     }
 
-    /** Quantas doses do dia continuam pendentes - contador "Pendentes" da Tela 1. */
+    /** Quantas doses do dia continuam pendentes. */
     public LiveData<Integer> pendentesNoDia(long dia) {
         return contarNoDia(StatusDose.PENDENTE, dia);
     }
@@ -78,19 +67,15 @@ public class RegistroDoseRepository {
         return registroDoseDao.proximaDosePendente(agora);
     }
 
-    /** Histórico completo, da dose mais recente para a mais antiga (Tela 6). */
+    /** Histórico completo, da dose mais recente para a mais antiga. */
     public LiveData<List<RegistroDose>> historico() {
         return registroDoseDao.historicoCompleto();
     }
 
-    /** Histórico de um medicamento só (Tela 4 / Tela 6). */
+    /** Histórico de um medicamento só. */
     public LiveData<List<RegistroDose>> historicoDoMedicamento(long medicamentoId) {
         return registroDoseDao.historicoPorMedicamento(medicamentoId);
     }
-
-    // ------------------------------------------------------------------
-    // Escritas - rodam fora da main thread
-    // ------------------------------------------------------------------
 
     /**
      * Cria as doses pendentes do dia para todos os medicamentos em tratamento,
@@ -102,14 +87,13 @@ public class RegistroDoseRepository {
      * @param callback recebe quantas doses foram criadas nesta chamada
      */
     public void gerarDosesDoDia(long dia, Callback<Integer> callback) {
-        AppDatabase.executor.execute(() -> {
+        executar(() -> {
             long inicioDoDia = GeradorDeDoses.inicioDoDia(dia);
             long fimDoDia = GeradorDeDoses.inicioDoDiaSeguinte(dia);
             int criadas = 0;
 
             for (Medicamento medicamento : medicamentoDao.listarAtivosNoPeriodoSync(inicioDoDia, fimDoDia)) {
                 for (long instante : instantesValidosDoDia(medicamento.getId(), inicioDoDia)) {
-                    // um tratamento pode comecar ou terminar no meio do dia
                     if (!GeradorDeDoses.tratamentoAtivoEm(
                             medicamento.getDataInicio(), medicamento.getDataFim(), instante)) {
                         continue;
@@ -131,8 +115,7 @@ public class RegistroDoseRepository {
 
     /**
      * Horários do medicamento convertidos nos instantes daquele dia. Um horário
-     * gravado fora do formato "HH:mm" é ignorado, para não impedir a geração das
-     * outras doses - a validação do formato é da tela de horários (Tela 3).
+     * antigo inválido é ignorado para preservar a geração das demais doses.
      */
     private List<Long> instantesValidosDoDia(long medicamentoId, long inicioDoDia) {
         List<String> horarios = new ArrayList<>();
@@ -145,21 +128,21 @@ public class RegistroDoseRepository {
             try {
                 instantes.add(GeradorDeDoses.instanteDaDose(inicioDoDia, horario));
             } catch (IllegalArgumentException horarioInvalido) {
-                // ignora apenas este horario
+                Log.w(TAG, "Horário inválido ignorado: " + horario);
             }
         }
         return instantes;
     }
 
     /**
-     * Registra a dose como tomada, guardando o instante do registro (Tela 5).
+     * Registra a dose como tomada, guardando o instante do registro.
      * Uma dose perdida pode ser marcada como tomada depois - tomar atrasado
      * ainda conta -, mas uma dose já tomada não tem a hora regravada.
      *
      * @param callback recebe true se a dose mudou de status nesta chamada
      */
     public void marcarComoTomada(long registroId, long dataHoraRegistro, Callback<Boolean> callback) {
-        AppDatabase.executor.execute(() -> {
+        executar(() -> {
             int alteradas = registroDoseDao.marcarComoTomada(registroId, dataHoraRegistro);
             if (callback != null) {
                 callback.aoConcluir(alteradas > 0);
@@ -174,10 +157,20 @@ public class RegistroDoseRepository {
      * @param callback recebe quantas doses passaram para PERDIDO
      */
     public void marcarAtrasadasComoPerdidas(long limite, Callback<Integer> callback) {
-        AppDatabase.executor.execute(() -> {
+        executar(() -> {
             int alteradas = registroDoseDao.marcarPendentesAtrasadasComoPerdidas(limite);
             if (callback != null) {
                 callback.aoConcluir(alteradas);
+            }
+        });
+    }
+
+    private void executar(Runnable operacao) {
+        AppDatabase.executor.execute(() -> {
+            try {
+                operacao.run();
+            } catch (RuntimeException erro) {
+                Log.e(TAG, "Falha ao atualizar doses", erro);
             }
         });
     }
