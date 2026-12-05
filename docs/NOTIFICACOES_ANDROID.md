@@ -1,28 +1,27 @@
-# Notificações e restrições do Android
+# Lembretes no Android
 
-O MedLembrete agenda lembretes com o AlarmManager. A entrega e a apresentação dos alertas também dependem das permissões e das políticas de economia de energia do aparelho.
+O MedLembrete agenda lembretes com o AlarmManager e usa uma notificação de alta prioridade. O cartão do app e o aviso na central de notificações têm ações independentes.
 
-## Verificações recomendadas
+| Ação | Resultado |
+| --- | --- |
+| Tocar no aviso | Abre o cartão com os dados do medicamento após o desbloqueio. |
+| Fechar cartão ou voltar | Silencia o lembrete e deixa o aviso na central. A dose permanece pendente. |
+| Remover o aviso da central | Encerra o toque e o cartão e registra a dose como perdida, se ainda estiver pendente. |
+| Tomado | Confirma a dose e encerra o cartão e o aviso. |
+| Adiar 5 min | Encerra o alerta atual e solicita novo disparo para a mesma dose programada. |
+| Marcar como tomada, no Histórico | Atualiza a dose perdida e grava a hora da confirmação, mantendo o horário programado. |
 
-1. Permitir notificações para o MedLembrete.
-2. Em Android 12 ou superior, permitir alarmes e lembretes (horários exatos), quando o aparelho apresentar essa opção.
-3. Conferir se o fabricante não restringiu a execução em segundo plano ou o início automático do aplicativo.
-4. Para testar, agendar um lembrete de teste para poucos minutos à frente e repetir com o aparelho bloqueado.
+O Android controla o toque da notificação e pode silenciá-lo já na abertura da central. Com a tela bloqueada, o aviso público usa texto genérico. A Activity com nome e dosagem fica atrás do bloqueio do sistema.
 
-## Comportamento esperado da notificação
+Quando o sistema permite a intenção de tela cheia, o app solicita a abertura do cartão e ele fica disponível após o desbloqueio. No Android 14 ou posterior, **Permitir alerta em tela cheia** na tela inicial abre o acesso especial quando indisponível. Se o sistema restringir a abertura automática, toque na notificação para abrir o cartão. A faixa flutuante faz parte da interface do Android e pode expirar sozinha.
 
-- Na tela bloqueada, o Android pode ocultar o conteúdo e mostrar a versão pública: **MedLembrete — Hora do seu medicamento**.
-- Ao desbloquear, a notificação de alta prioridade pode aparecer como aviso flutuante (heads-up), com as ações **Tomado** e **Adiar 5 min**.
-- A tela completa do alarme é aberta quando a pessoa toca na notificação. Se o aparelho estiver bloqueado, o sistema deve exigir o desbloqueio antes de exibir nome, dosagem e demais dados do medicamento.
-- Ao tocar em **Tomado** ou **Adiar 5 min**, o alerta atual é encerrado e a vibração é interrompida.
-- Dispensar somente a faixa flutuante (heads-up) não deve concluir nem perder a dose: a notificação permanece na central e o alerta continua ativo.
-- Se o usuário remover a notificação da central, a ação de remoção registra a dose como **perdida** e interrompe a vibração.
-- No disparo do alarme, o app tenta acender a tela por poucos segundos com um bloqueio de energia temporário e publica um aviso de alta prioridade. O Android e os fabricantes ainda podem limitar esse comportamento em determinados aparelhos ou estados de economia de energia.
+## Validar em um aparelho
 
-## "Pausar atividade do app se não for usado"
+1. Autorize notificações, alarmes exatos e alertas em tela cheia quando disponíveis. Mantenha o canal **Lembretes de medicamentos** habilitado.
+2. Cadastre um medicamento fictício para alguns minutos à frente. Apague a tela, aguarde o lembrete e desbloqueie. Confira que o cartão aparece quando o sistema permite a abertura automática.
+3. Toque em **Fechar cartão** e confira que o toque para e o aviso continua na central. Abra-o de novo pela central e dispense o aviso. Confira no Histórico que a dose ficou perdida.
+4. Toque em **Marcar como tomada** no Histórico. Confira que o horário programado permaneceu visível e que existe um único registro.
+5. Com outro horário, teste **Adiar 5 min** e confirme a dose após o novo aviso. Repita com a tela já desbloqueada.
+6. Teste pelo menos um aparelho com Android 14 ou 15 e outro com Android anterior, com a permissão de tela cheia concedida e revogada onde houver essa opção.
 
-Essa opção é controlada pelo Android, não pelo MedLembrete. Quando o sistema hiberna um aplicativo, ele pode revogar permissões, interromper tarefas e cancelar alarmes agendados. O aplicativo não pode desativar essa política por conta própria.
-
-Se o usuário depende dos lembretes, deve abrir as informações do aplicativo nas configurações do Android e desativar **Pausar atividade do app se não for usado** (o nome e o caminho podem variar conforme a versão e o fabricante). Também deve revisar as permissões de notificações e alarmes.
-
-O MedLembrete deve explicar essas limitações de forma clara, sem prometer que os alarmes funcionarão se o próprio sistema suspender o aplicativo.
+O fabricante e as configurações de bateria, notificações e bloqueio podem afetar a entrega. Alarmes podem ser cancelados após forçar a parada ou hibernar o app. Os lembretes recorrentes são restaurados após a reinicialização, enquanto os adiamentos são mantidos pelo agendador até esse reinício.

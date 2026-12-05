@@ -143,9 +143,15 @@ public class RegistroDoseRepository {
      */
     public void marcarComoTomada(long registroId, long dataHoraRegistro, Callback<Boolean> callback) {
         executar(() -> {
-            int alteradas = registroDoseDao.marcarComoTomada(registroId, dataHoraRegistro);
+            boolean alterada;
+            try {
+                alterada = registroDoseDao.marcarComoTomada(registroId, dataHoraRegistro) > 0;
+            } catch (RuntimeException erro) {
+                Log.e(TAG, "Falha ao confirmar dose", erro);
+                alterada = false;
+            }
             if (callback != null) {
-                callback.aoConcluir(alteradas > 0);
+                callback.aoConcluir(alterada);
             }
         });
     }

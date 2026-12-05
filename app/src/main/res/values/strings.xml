@@ -1,4 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="voltar">Voltar</string>
+    <string name="alerta_fechar_cartao">Fechar cartão</string>
+    <string name="alerta_permitir_tela_cheia">Permitir alerta em tela cheia</string>
+    <string name="alerta_acesso_indisponivel">Procure o acesso de tela cheia nas configurações do Android.</string>
+    <string name="historico_marcar_tomada">Marcar como tomada</string>
+    <string name="historico_confirmacao_falhou">Não foi possível atualizar esta dose.</string>
 </resources>

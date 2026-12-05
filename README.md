@@ -20,8 +20,8 @@ Facilitar o registro de medicamentos, a visualização dos horários e o acompan
 - Lista de medicamentos e tela de detalhes.
 - Edição e exclusão de medicamentos.
 - Persistência local dos dados com Room e SQLite.
-- Registro do histórico de doses.
-- Lembretes de alta prioridade com ações para marcar como tomado ou adiar por cinco minutos.
+- Histórico de doses tomadas e perdidas, com confirmação tardia no mesmo registro.
+- Lembretes de alta prioridade com cartão de alerta e ações para confirmar, fechar ou adiar por cinco minutos.
 - Reagendamento de lembretes após a reinicialização do aparelho.
 
 A aparência do aviso flutuante depende da versão do Android, do fabricante e das configurações de notificações do dispositivo. O usuário precisa conceder as permissões solicitadas pelo sistema para receber os avisos e permitir horários exatos quando essa opção estiver disponível.
@@ -30,7 +30,7 @@ A aparência do aviso flutuante depende da versão do Android, do fabricante e d
 
 | Tecnologia | Utilização |
 | --- | --- |
-| Java | Lógica e regras da aplicação |
+| Java 17 | Lógica e regras da aplicação |
 | XML | Construção das interfaces Android |
 | Android SDK | Recursos nativos, notificações e alarmes |
 | Room | Camada de persistência local |
@@ -117,7 +117,7 @@ O projeto utiliza `minSdk 23` e foi configurado para compilar com `compileSdk 35
 Com JDK 17, Android SDK 35 e Gradle configurados:
 
 ```bash
-./gradlew assembleDebug testDebugUnitTest
+./gradlew testDebugUnitTest assembleDebug lintDebug
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 ```
 
@@ -130,19 +130,18 @@ O aplicativo utiliza permissões Android para:
 - Exibir notificações.
 - Vibrar durante o lembrete.
 - Reagendar lembretes após a reinicialização.
-- Solicitar alarmes com horário exato, quando permitido pelo Android.
+- Solicitar alarmes com horário exato e exibir alertas em tela cheia, quando permitido pelo Android.
 
 Para que os lembretes funcionem como esperado, mantenha as notificações habilitadas e conceda a autorização de alarmes exatos nas configurações do aparelho, caso o sistema solicite.
 
-### Demonstração acadêmica
+### Demonstração
 
-1. Conceder permissões de notificações e alarmes exatos.
-2. Cadastrar um medicamento fictício com horário futuro próximo.
-3. Conferir a agenda e o próximo lembrete.
-4. Remover o aplicativo dos recentes (não usar Forçar parada) e aguardar o aviso.
-5. Confirmar a dose e conferir o histórico.
+1. Autorize notificações, horários exatos e tela cheia quando disponível.
+2. Cadastre um medicamento fictício para alguns minutos à frente e bloqueie a tela.
+3. Após o alerta, desbloqueie, abra o cartão e toque em **Fechar cartão**. O toque é silenciado e o aviso permanece na central.
+4. Remova o aviso da central. Abra o **Histórico** e selecione **Marcar como tomada** na dose perdida.
 
-A entrega em segundo plano depende também das políticas de bateria do fabricante. Em caso de falha, verificar o agendamento com `adb shell dumpsys alarm` e os registros com `adb logcat -s AgendadorNotificacoes MedLembreteAlarm`. Não utilizar o aplicativo como única garantia de administração de medicamentos.
+O acesso à tela cheia depende do Android e do fabricante. Tocar no aviso da central também abre o cartão. Consulte [o roteiro de validação em dispositivo](docs/NOTIFICACOES_ANDROID.md).
 
 ## Diretrizes de código
 

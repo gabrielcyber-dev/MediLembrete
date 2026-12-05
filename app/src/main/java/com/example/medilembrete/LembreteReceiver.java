@@ -1,15 +1,13 @@
 package com.example.medilembrete;
 
 import android.app.AlarmManager;
+import android.app.Notification;
 import android.app.PendingIntent;
-import android.net.Uri;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
-import android.os.Build;
-import android.os.PowerManager;
-import android.os.Vibrator;
-import android.os.VibratorManager;
+import android.graphics.drawable.Icon;
+import android.net.Uri;
 import android.util.Log;
 
 import androidx.core.app.NotificationCompat;
@@ -22,12 +20,7 @@ import com.example.medilembrete.data.entity.Medicamento;
 import com.example.medilembrete.data.entity.RegistroDose;
 import com.example.medilembrete.data.entity.StatusDose;
 
-/**
- * Recebe o disparo do AlarmManager e também os botões da notificação.
- *
- * A notificação usa o heads-up padrão do Android. A tela completa só é aberta
- * quando o usuário toca no aviso; a tela bloqueada usa a versão pública genérica.
- */
+/** Entrega os alarmes e coordena as ações associadas à mesma dose programada. */
 public class LembreteReceiver extends BroadcastReceiver {
 
     static final String ACAO_DISPARO_ADIADO = "com.example.medilembrete.DISPARO_ADIADO";
@@ -35,6 +28,8 @@ public class LembreteReceiver extends BroadcastReceiver {
     public static final String ACAO_TOMADO = "com.example.medilembrete.TOMADO";
     public static final String ACAO_ADIAR = "com.example.medilembrete.ADIAR";
     public static final String ACAO_DISPENSADO = "com.example.medilembrete.DISPENSADO";
+
+    static final String ACAO_FECHAR_CARTAO = "com.example.medilembrete.FECHAR_CARTAO";
 
     private static final String TAG = "MedLembreteAlarm";
     private static final long CINCO_MINUTOS_MS = 5 * 60 * 1000L;
@@ -63,6 +58,29 @@ public class LembreteReceiver extends BroadcastReceiver {
         }
 
         AppDatabase database = AppDatabase.getInstance(context);
+        RegistroDoseDao doses = database.registroDoseDao();
+        String chave = NotificacaoUtils.chaveDaDose(medicamentoId, instante);
+        String acao = intent.getAction();
+
+        if (ACAO_DISPENSADO.equals(acao)) {
+            NotificacaoUtils.encerrar(context, chave);
+            doses.marcarDoseDoAlarmeComoPerdida(medicamentoId, instante);
+            return;
+        }
+        if (ACAO_TOMADO.equals(acao)) {
+            doses.marcarDoseDoAlarmeComoTomada(medicamentoId, instante, System.currentTimeMillis());
+            cancelarAdiado(context, medicamentoId, horario);
+            encerrarAlerta(context, chave, medicamentoId, horario);
+            return;
+        }
+        if (ACAO_FECHAR_CARTAO.equals(acao)) {
+            if (NotificacaoUtils.avisoAtivo(context, chave)) {
+                NotificacaoUtils.cancelarAviso(context, chave);
+                exibirLembrete(context, intent, chave, true);
+            }
+            return;
+        }
+
         Medicamento medicamento = database.medicamentoDao().buscarPorIdSync(medicamentoId);
         if (medicamento == null
                 || !GeradorDeDoses.tratamentoAtivoEm(medicamento.getDataInicio(), medicamento.getDataFim(), instante)
@@ -71,33 +89,11 @@ public class LembreteReceiver extends BroadcastReceiver {
             return;
         }
 
-        RegistroDoseDao doses = database.registroDoseDao();
-        String tag = AgendadorNotificacoes.tagDoHorario(medicamentoId, horario);
-        int notificationId = tag.hashCode();
-        String acao = intent.getAction();
         RegistroDose dose = doses.buscarDoseNoInstante(medicamentoId, instante);
-
-        if (ACAO_DISPENSADO.equals(acao)) {
-            doses.marcarDoseDoAlarmeComoPerdida(medicamentoId, instante);
-            pararVibracao(context);
-            return;
-        }
-        if (ACAO_TOMADO.equals(acao)) {
-            if (dose != null) {
-                doses.marcarDoseDoAlarmeComoTomada(medicamentoId, instante, System.currentTimeMillis());
-                AlarmManager alarmManager = (AlarmManager) context.getSystemService(Context.ALARM_SERVICE);
-                if (alarmManager != null) {
-                    AgendadorNotificacoes.cancelarAlarme(
-                            context, alarmManager, medicamentoId, horario, ACAO_DISPARO_ADIADO);
-                }
-            }
-            encerrarAlerta(context, tag, notificationId);
-            return;
-        }
         if (ACAO_ADIAR.equals(acao)) {
-            if (dose != null && dose.getStatus() != StatusDose.TOMADO) {
-                agendarAdiado(context, intent, medicamentoId, horario, notificationId);
-                encerrarAlerta(context, tag, notificationId);
+            if (dose != null && dose.getStatus() != StatusDose.TOMADO
+                    && agendarAdiado(context, intent, medicamentoId, horario)) {
+                encerrarAlerta(context, chave, medicamentoId, horario);
             }
             return;
         }
@@ -115,10 +111,12 @@ public class LembreteReceiver extends BroadcastReceiver {
                 || (!adiado && dose.getStatus() == StatusDose.PERDIDO)) {
             return;
         }
-        exibirLembrete(context, intent, tag, notificationId);
+        if (!NotificacaoUtils.avisoAtivo(context, chave)) {
+            exibirLembrete(context, intent, chave, false);
+        }
     }
 
-    private void exibirLembrete(Context context, Intent origem, String tag, int notificationId) {
+    private void exibirLembrete(Context context, Intent origem, String chave, boolean silencioso) {
         NotificacaoUtils.criarCanal(context);
 
         String nome = valorOuPadrao(origem.getStringExtra("nome"), "Seu medicamento");
@@ -129,24 +127,25 @@ public class LembreteReceiver extends BroadcastReceiver {
 
         Intent abrirTela = new Intent(context, AlarmeActivity.class);
         abrirTela.putExtras(origem);
+        abrirTela.putExtra(NotificacaoUtils.EXTRA_CHAVE_ALERTA, chave);
         abrirTela.setData(identidadeDaDose(origem));
-        abrirTela.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+        abrirTela.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
 
         PendingIntent telaPendente = PendingIntent.getActivity(
                 context,
-                notificationId,
+                0,
                 abrirTela,
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
         );
 
         PendingIntent acaoTomado = criarAcaoPendente(
-                context, origem, ACAO_TOMADO, notificationId + 1
+                context, origem, ACAO_TOMADO
         );
         PendingIntent acaoAdiar = criarAcaoPendente(
-                context, origem, ACAO_ADIAR, notificationId + 2
+                context, origem, ACAO_ADIAR
         );
         PendingIntent acaoDispensada = criarAcaoPendente(
-                context, origem, ACAO_DISPENSADO, notificationId + 3
+                context, origem, ACAO_DISPENSADO
         );
 
         String resumo = forma + " • " + dosagem;
@@ -156,7 +155,8 @@ public class LembreteReceiver extends BroadcastReceiver {
 
         NotificationCompat.Builder notificacao =
                 new NotificationCompat.Builder(context, NotificacaoUtils.CHANNEL_ID)
-                        .setSmallIcon(R.drawable.ic_medication)
+                        .setSmallIcon(R.drawable.ic_medilembrete_marca)
+                        .setLargeIcon(Icon.createWithResource(context, R.mipmap.ic_launcher))
                         .setContentTitle("Hora do medicamento: " + nome)
                         .setContentText(resumo)
                         .setStyle(new NotificationCompat.BigTextStyle()
@@ -170,7 +170,7 @@ public class LembreteReceiver extends BroadcastReceiver {
                         .setCategory(NotificationCompat.CATEGORY_ALARM)
                         .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
                         .setPublicVersion(new NotificationCompat.Builder(context, NotificacaoUtils.CHANNEL_ID)
-                                .setSmallIcon(R.drawable.ic_medication)
+                                .setSmallIcon(R.drawable.ic_medilembrete_marca)
                                 .setContentTitle("MedLembrete")
                                 .setContentText("Hora do seu medicamento")
                                 .build())
@@ -180,50 +180,68 @@ public class LembreteReceiver extends BroadcastReceiver {
                         .setAutoCancel(false)
                         .setDeleteIntent(acaoDispensada)
                         .setContentIntent(telaPendente)
-                        .addAction(R.drawable.ic_medication, "Tomado", acaoTomado)
+                        .addAction(R.drawable.ic_medilembrete_marca, "Tomado", acaoTomado)
                         .addAction(R.drawable.ic_clock, "Adiar 5 min", acaoAdiar);
 
+        if (silencioso) {
+            notificacao.setSilent(true).setPriority(NotificationCompat.PRIORITY_LOW);
+        } else if (NotificacaoUtils.permiteTelaCheia(context)) {
+            notificacao.setFullScreenIntent(telaPendente, true);
+        }
+
         try {
-            NotificationManagerCompat manager = NotificationManagerCompat.from(context);
-            if (!manager.areNotificationsEnabled()) {
+            if (!NotificationManagerCompat.from(context).areNotificationsEnabled()) {
                 Log.w(TAG, "Notificações desabilitadas pelo sistema");
                 return;
             }
-            manager.notify(tag, notificationId, notificacao.build());
-            Log.i(TAG, "Notificação publicada: " + notificationId);
-            acenderTela(context);
+            Notification aviso = notificacao.build();
+            if (!silencioso) {
+                // O sistema controla a repetição e interrompe o toque ao cancelar o aviso.
+                aviso.flags |= Notification.FLAG_INSISTENT;
+            }
+            NotificacaoUtils.publicar(context, chave, aviso);
         } catch (SecurityException permissaoNegada) {
             Log.e(TAG, "Permissão de notificação negada", permissaoNegada);
         }
     }
 
-    private void encerrarAlerta(Context context, String tag, int notificationId) {
-        pararVibracao(context);
+    private void encerrarAlerta(Context context, String chave, long medicamentoId, String horario) {
+        NotificacaoUtils.encerrar(context, chave);
+        String tagLegada = AgendadorNotificacoes.tagDoHorario(medicamentoId, horario);
         NotificationManagerCompat notificacoes = NotificationManagerCompat.from(context);
-        notificacoes.cancel(tag, notificationId);
-        notificacoes.cancel(notificationId);
+        notificacoes.cancel(tagLegada, tagLegada.hashCode());
+        notificacoes.cancel(tagLegada.hashCode());
     }
 
-    private void agendarAdiado(
-            Context context, Intent origem, long medicamentoId, String horario, int requestCode
+    private void cancelarAdiado(Context context, long medicamentoId, String horario) {
+        AlarmManager alarmManager = context.getSystemService(AlarmManager.class);
+        if (alarmManager != null) {
+            AgendadorNotificacoes.cancelarAlarme(
+                    context, alarmManager, medicamentoId, horario, ACAO_DISPARO_ADIADO);
+        }
+    }
+
+    private boolean agendarAdiado(
+            Context context, Intent origem, long medicamentoId, String horario
     ) {
         AlarmManager alarmManager = (AlarmManager) context.getSystemService(Context.ALARM_SERVICE);
         if (alarmManager == null) {
-            return;
+            return false;
         }
 
         // Os extras mantêm o instante original. Somente o disparo muda.
         Intent lembreteAdiado = AgendadorNotificacoes.intentDeAlarme(
                 context, medicamentoId, horario, ACAO_DISPARO_ADIADO).putExtras(origem);
         PendingIntent pendente = PendingIntent.getBroadcast(
-                context, requestCode, lembreteAdiado,
+                context, AgendadorNotificacoes.gerarRequestCode(medicamentoId, horario), lembreteAdiado,
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         AgendadorNotificacoes.agendarNoSistema(
                 alarmManager, System.currentTimeMillis() + CINCO_MINUTOS_MS, pendente);
+        return true;
     }
 
     private PendingIntent criarAcaoPendente(
-            Context context, Intent origem, String acao, int requestCode
+            Context context, Intent origem, String acao
     ) {
         Intent acaoIntent = new Intent(context, LembreteReceiver.class);
         acaoIntent.setAction(acao);
@@ -232,27 +250,10 @@ public class LembreteReceiver extends BroadcastReceiver {
 
         return PendingIntent.getBroadcast(
                 context,
-                requestCode,
+                0,
                 acaoIntent,
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
         );
-    }
-
-    @SuppressWarnings("deprecation")
-    private void acenderTela(Context context) {
-        PowerManager gerenciador =
-                (PowerManager) context.getSystemService(Context.POWER_SERVICE);
-        if (gerenciador == null) return;
-
-        PowerManager.WakeLock bloqueio = gerenciador.newWakeLock(
-                PowerManager.SCREEN_BRIGHT_WAKE_LOCK
-                        | PowerManager.ACQUIRE_CAUSES_WAKEUP
-                        | PowerManager.ON_AFTER_RELEASE,
-                "MedLembrete:Alerta"
-        );
-        // Acende a tela por poucos segundos sem abrir o conteúdo do medicamento
-        // sobre a tela bloqueada. A notificação pública continua protegendo os dados.
-        bloqueio.acquire(5_000L);
     }
 
     private Uri identidadeDaDose(Intent origem) {
@@ -263,24 +264,6 @@ public class LembreteReceiver extends BroadcastReceiver {
                 .appendPath(Long.toString(origem.getLongExtra("instante", -1)))
                 .build();
     }
-
-    static void pararVibracao(Context context) {
-        Vibrator vibrator = obterVibrador(context);
-        if (vibrator != null) {
-            vibrator.cancel();
-        }
-    }
-
-    private static Vibrator obterVibrador(Context context) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            VibratorManager manager =
-                    (VibratorManager) context.getSystemService(Context.VIBRATOR_MANAGER_SERVICE);
-            return manager == null ? null : manager.getDefaultVibrator();
-        }
-
-        return (Vibrator) context.getSystemService(Context.VIBRATOR_SERVICE);
-    }
-
 
     private String valorOuPadrao(String valor, String padrao) {
         return valor == null || valor.trim().isEmpty() ? padrao : valor;

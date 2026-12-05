@@ -8,7 +8,7 @@
     <uses-permission
         android:name="android.permission.VIBRATE"/>
     <uses-permission
-        android:name="android.permission.WAKE_LOCK"/>
+        android:name="android.permission.USE_FULL_SCREEN_INTENT"/>
     <uses-permission
         android:name="android.permission.SCHEDULE_EXACT_ALARM"/>
     <application
@@ -36,7 +36,8 @@
             android:name=".AlarmeActivity"
             android:exported="false"
             android:excludeFromRecents="true"
-            android:launchMode="singleTop"/>
+            android:taskAffinity="${applicationId}.alerta"
+            android:documentLaunchMode="intoExisting"/>
         <activity
             android:name=".DetalheMedicamentoActivity"
             android:exported="false"/>

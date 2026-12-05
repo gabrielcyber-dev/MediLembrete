@@ -1,6 +1,7 @@
 package com.example.medilembrete;
 
 import android.Manifest;
+import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
@@ -13,6 +14,7 @@ import android.widget.Button;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
+import android.widget.Toast;
 
 import androidx.appcompat.app.AppCompatActivity;
 
@@ -129,6 +131,8 @@ public class MainActivity extends AppCompatActivity {
         findViewById(R.id.menuHistorico).setOnClickListener(view ->
                 NavegacaoPrincipal.irPara(this, HistoricoActivity.class));
 
+        findViewById(R.id.btnPermitirTelaCheia).setOnClickListener(view -> abrirAcessoTelaCheia());
+
         Button btnAdicionar = findViewById(R.id.btnAdicionar);
         btnAdicionar.setOnClickListener(view -> {
             Intent intent = new Intent(this, CadastroMedicamentoActivity.class);
@@ -139,6 +143,8 @@ public class MainActivity extends AppCompatActivity {
     @Override
     protected void onResume() {
         super.onResume();
+        findViewById(R.id.btnPermitirTelaCheia).setVisibility(
+                NotificacaoUtils.permiteTelaCheia(this) ? View.GONE : View.VISIBLE);
         relogio.removeCallbacks(atualizarRelogio);
         atualizarRelogio.run();
         // Ao voltar das configurações, refaz os alarmes com a permissão recém-concedida.
@@ -148,6 +154,17 @@ public class MainActivity extends AppCompatActivity {
 
             if (alarmManager != null && alarmManager.canScheduleExactAlarms()) {
                 AgendadorNotificacoes.reagendarTodos(this);
+            }
+        }
+    }
+
+    private void abrirAcessoTelaCheia() {
+        if (Build.VERSION.SDK_INT >= 34) {
+            try {
+                startActivity(new Intent(android.provider.Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT,
+                        android.net.Uri.parse("package:" + getPackageName())));
+            } catch (ActivityNotFoundException erro) {
+                Toast.makeText(this, R.string.alerta_acesso_indisponivel, Toast.LENGTH_LONG).show();
             }
         }
     }

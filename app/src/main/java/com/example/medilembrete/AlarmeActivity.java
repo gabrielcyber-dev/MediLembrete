@@ -1,36 +1,55 @@
 package com.example.medilembrete;
 
-import android.app.Activity;
+import android.content.BroadcastReceiver;
+import android.content.Context;
 import android.content.Intent;
+import android.content.IntentFilter;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
+import android.os.Build;
 import android.os.Bundle;
 import android.view.Gravity;
 import android.view.View;
-import android.view.Window;
 import android.view.WindowManager;
 import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 
-/**
- * Tela de detalhes do lembrete, aberta quando a pessoa toca no aviso flutuante.
- * A interface prioriza textos grandes, contraste alto e ações fáceis de tocar.
- */
-public class AlarmeActivity extends Activity {
+import androidx.activity.ComponentActivity;
+import androidx.activity.OnBackPressedCallback;
+import androidx.core.content.ContextCompat;
 
-    private long medicamentoId;
-    private long instanteProgramado;
-    private String horario;
+/** Mostra a dose após o desbloqueio e permite fechar somente o cartão. */
+public class AlarmeActivity extends ComponentActivity {
+
+    private final BroadcastReceiver encerramento = new BroadcastReceiver() {
+        @Override
+        public void onReceive(Context context, Intent intent) {
+            String chave = getIntent().getStringExtra(NotificacaoUtils.EXTRA_CHAVE_ALERTA);
+            if (chave != null && chave.equals(intent.getStringExtra(NotificacaoUtils.EXTRA_CHAVE_ALERTA))) {
+                finish();
+            }
+        }
+    };
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
 
-        prepararJanela();
-
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
+            setTurnScreenOn(true);
+        } else {
+            getWindow().addFlags(WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON);
+        }
+        getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
+            @Override
+            public void handleOnBackPressed() {
+                executarAcao(LembreteReceiver.ACAO_FECHAR_CARTAO);
+            }
+        });
+        InsetsUtils.aplicar(this);
         exibirAlerta(getIntent());
     }
 
@@ -39,12 +58,37 @@ public class AlarmeActivity extends Activity {
         super.onNewIntent(intent);
         setIntent(intent);
         exibirAlerta(intent);
+        conferirAviso();
+    }
+
+    @Override
+    protected void onStart() {
+        super.onStart();
+        ContextCompat.registerReceiver(this, encerramento,
+                new IntentFilter(NotificacaoUtils.ACAO_ALERTA_ENCERRADO),
+                ContextCompat.RECEIVER_NOT_EXPORTED);
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        conferirAviso();
+    }
+
+    @Override
+    protected void onStop() {
+        unregisterReceiver(encerramento);
+        super.onStop();
+    }
+
+    private void conferirAviso() {
+        String chave = getIntent().getStringExtra(NotificacaoUtils.EXTRA_CHAVE_ALERTA);
+        if (chave != null && !NotificacaoUtils.avisoAtivo(this, chave)) {
+            finish();
+        }
     }
 
     private void exibirAlerta(Intent dados) {
-        medicamentoId = dados.getLongExtra("medicamento_id", -1);
-        instanteProgramado = dados.getLongExtra("instante", System.currentTimeMillis());
-        horario = dados.getStringExtra("horario");
 
         String nome = valorOuPadrao(dados.getStringExtra("nome"), "Seu medicamento");
         String forma = valorOuPadrao(dados.getStringExtra("forma"), "Medicamento");
@@ -52,20 +96,12 @@ public class AlarmeActivity extends Activity {
         String quantidade = valorOuPadrao(dados.getStringExtra("quantidade"), "");
         String observacoes = valorOuPadrao(dados.getStringExtra("observacoes"), "");
 
-        setContentView(criarConteudo(nome, forma, dosagem, quantidade, observacoes));
-        InsetsUtils.aplicar(this);
-    }
-
-    private void prepararJanela() {
-        Window window = getWindow();
-        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-
-        window.setStatusBarColor(Color.rgb(20, 57, 139));
-        window.setNavigationBarColor(Color.rgb(20, 57, 139));
+        setContentView(criarConteudo(nome, forma, dosagem, quantidade, observacoes,
+                dados.getStringExtra("horario")));
     }
 
     private View criarConteudo(
-            String nome, String forma, String dosagem, String quantidade, String observacoes
+            String nome, String forma, String dosagem, String quantidade, String observacoes, String horario
     ) {
         ScrollView scroll = new ScrollView(this);
         scroll.setFillViewport(true);
@@ -132,6 +168,11 @@ public class AlarmeActivity extends Activity {
         raiz.addView(adiar, larguraConteudo());
         adiar.setOnClickListener(view -> executarAcao(LembreteReceiver.ACAO_ADIAR));
 
+        Button fechar = botao(getString(R.string.alerta_fechar_cartao), Color.rgb(71, 85, 105));
+        raiz.addView(fechar, larguraConteudo());
+        margem(fechar, 0, 12, 0, 0);
+        fechar.setOnClickListener(view -> executarAcao(LembreteReceiver.ACAO_FECHAR_CARTAO));
+
         return scroll;
     }
 
@@ -149,9 +190,6 @@ public class AlarmeActivity extends Activity {
         Intent intent = new Intent(this, LembreteReceiver.class);
         intent.putExtras(getIntent());
         intent.setAction(acao);
-        intent.putExtra("medicamento_id", medicamentoId);
-        intent.putExtra("instante", instanteProgramado);
-        intent.putExtra("horario", horario);
         sendBroadcast(intent);
         finish();
     }

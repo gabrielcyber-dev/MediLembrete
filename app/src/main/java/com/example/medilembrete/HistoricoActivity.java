@@ -5,14 +5,15 @@ import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
 import android.view.Gravity;
+import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.TextView;
-import android.widget.ImageButton;
-import com.example.medilembrete.data.RegistroDoseRepository;
+import android.widget.Toast;
 
 import androidx.appcompat.app.AppCompatActivity;
 
 import com.example.medilembrete.data.AppDatabase;
+import com.example.medilembrete.data.RegistroDoseRepository;
 import com.example.medilembrete.data.entity.Medicamento;
 import com.example.medilembrete.data.entity.RegistroDose;
 import com.example.medilembrete.data.entity.StatusDose;
@@ -124,21 +125,6 @@ public class HistoricoActivity extends AppCompatActivity {
         status.setBackground(fundo(perdido ? Color.rgb(253, 237, 235) : Color.rgb(232, 245, 236),
                 dp(20), perdido ? Color.rgb(253, 237, 235) : Color.rgb(232, 245, 236)));
         topo.addView(status);
-        if (perdido) {
-            ImageButton confirmar = new ImageButton(this);
-            confirmar.setImageResource(R.drawable.ic_ui_check);
-            confirmar.setColorFilter(Color.rgb(37, 131, 71));
-            confirmar.setBackground(fundo(Color.rgb(230, 243, 234), dp(24), Color.rgb(230, 243, 234)));
-            confirmar.setContentDescription("Marcar dose como tomada");
-            LinearLayout.LayoutParams acao = new LinearLayout.LayoutParams(dp(48), dp(48));
-            acao.leftMargin = dp(8);
-            topo.addView(confirmar, acao);
-            confirmar.setOnClickListener(v -> {
-                confirmar.setEnabled(false);
-                repositorio.marcarComoTomada(registro.getId(), System.currentTimeMillis(), mudou -> runOnUiThread(() -> confirmar.setEnabled(true)));
-            });
-        }
-
         long instante = registro.getDataHoraProgramada();
         TextView programada = texto("Programada para  " + formatoData.format(new Date(instante))
                 + "  às  " + formatoHora.format(new Date(instante)),
@@ -159,6 +145,28 @@ public class HistoricoActivity extends AppCompatActivity {
             LinearLayout.LayoutParams dp = new LinearLayout.LayoutParams(-1, -2);
             dp.topMargin = dp(5);
             card.addView(dosagem, dp);
+        }
+        if (perdido) {
+            Button confirmar = new Button(this);
+            confirmar.setText(R.string.historico_marcar_tomada);
+            confirmar.setAllCaps(false);
+            confirmar.setMinHeight(dp(48));
+            confirmar.setTextColor(Color.rgb(30, 95, 58));
+            confirmar.setBackground(fundo(Color.rgb(230, 243, 234), dp(12), Color.rgb(215, 233, 222)));
+            LinearLayout.LayoutParams acao = new LinearLayout.LayoutParams(-1, -2);
+            acao.topMargin = dp(12);
+            card.addView(confirmar, acao);
+            confirmar.setOnClickListener(v -> {
+                confirmar.setEnabled(false);
+                repositorio.marcarComoTomada(registro.getId(), System.currentTimeMillis(),
+                        mudou -> runOnUiThread(() -> {
+                            if (!mudou) {
+                                confirmar.setEnabled(true);
+                                Toast.makeText(this, R.string.historico_confirmacao_falhou,
+                                        Toast.LENGTH_SHORT).show();
+                            }
+                        }));
+            });
         }
         return card;
     }

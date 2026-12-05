@@ -158,7 +158,7 @@ public final class AgendadorNotificacoes {
         } catch (IllegalArgumentException erro) {
             Log.w(TAG, "Não foi possível reconstruir os horários anteriores", erro);
         }
-        LembreteReceiver.pararVibracao(context);
+        NotificacaoUtils.cancelarDoMedicamento(context, medicamento.getId());
     }
 
     static Intent intentDeAlarme(Context context, long medicamentoId, String horario, String acao) {
