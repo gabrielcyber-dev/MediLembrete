@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - master
+      - 'codex/**'
   pull_request:
     branches:
       - master
@@ -11,7 +12,7 @@ on:
 
 jobs:
   build:
-    name: Build and unit tests
+    name: Build, unit tests and lint
     runs-on: ubuntu-latest
 
     steps:
@@ -27,10 +28,10 @@ jobs:
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
         with:
-          packages: platform-tools platforms;android-35 build-tools;35.0.0
+          packages: platform-tools platforms;android-35 build-tools;34.0.0
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
-      - name: Run unit tests and build APK
-        run: ./gradlew testDebugUnitTest assembleDebug
+      - name: Run unit tests, build APK and lint
+        run: ./gradlew testDebugUnitTest assembleDebug lintDebug
