@@ -90,29 +90,6 @@ public class MainActivity extends AppCompatActivity {
             );
         }
         AgendadorNotificacoes.reagendarTodos(this);
-        if (Build.VERSION.SDK_INT >= 31) {
-            android.app.AlarmManager alarmManager =
-                    getSystemService(android.app.AlarmManager.class);
-
-            if (alarmManager != null && !alarmManager.canScheduleExactAlarms()) {
-                new androidx.appcompat.app.AlertDialog.Builder(this)
-                        .setTitle("Permitir horários precisos")
-                        .setMessage("Essa autorização ajuda o Android a entregar os lembretes mais perto do horário programado.")
-                        .setNegativeButton("Depois", null)
-                        .setPositiveButton("Abrir configurações", (dialog, which) -> {
-                            try {
-                                startActivity(new Intent(
-                                        android.provider.Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,
-                                        android.net.Uri.parse("package:" + getPackageName())
-                                ));
-                            } catch (Exception ignored) {
-                                // Alguns fabricantes não disponibilizam essa tela específica.
-                            }
-                        })
-                        .show();
-            }
-        }
-
         listaMedicamentos = findViewById(R.id.listaMedicamentos);
         txtTotalMedicamentos = findViewById(R.id.txtTotalMedicamentos);
         txtQuantidadeMedicamentos = findViewById(R.id.txtQuantidadeMedicamentos);
@@ -131,7 +108,8 @@ public class MainActivity extends AppCompatActivity {
         findViewById(R.id.menuHistorico).setOnClickListener(view ->
                 NavegacaoPrincipal.irPara(this, HistoricoActivity.class));
 
-        findViewById(R.id.btnPermitirTelaCheia).setOnClickListener(view -> abrirAcessoTelaCheia());
+        findViewById(R.id.btnPermitirAlarmesExatos).setOnClickListener(view -> abrirAcessoAlarmesExatos());
+        findViewById(R.id.btnConfigurarNotificacoes).setOnClickListener(view -> abrirAcessoNotificacoes());
 
         Button btnAdicionar = findViewById(R.id.btnAdicionar);
         btnAdicionar.setOnClickListener(view -> {
@@ -143,29 +121,41 @@ public class MainActivity extends AppCompatActivity {
     @Override
     protected void onResume() {
         super.onResume();
-        findViewById(R.id.btnPermitirTelaCheia).setVisibility(
-                NotificacaoUtils.permiteTelaCheia(this) ? View.GONE : View.VISIBLE);
+        findViewById(R.id.btnPermitirAlarmesExatos).setVisibility(
+                AgendadorNotificacoes.podeAgendarExato(this) ? View.GONE : View.VISIBLE);
+        findViewById(R.id.btnConfigurarNotificacoes).setVisibility(
+                NotificacaoUtils.notificacoesPermitidas(this) && NotificacaoUtils.canalPodeExibirNoTopo(this)
+                        ? View.GONE : View.VISIBLE);
         relogio.removeCallbacks(atualizarRelogio);
         atualizarRelogio.run();
-        // Ao voltar das configurações, refaz os alarmes com a permissão recém-concedida.
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            android.app.AlarmManager alarmManager =
-                    getSystemService(android.app.AlarmManager.class);
+    }
 
-            if (alarmManager != null && alarmManager.canScheduleExactAlarms()) {
-                AgendadorNotificacoes.reagendarTodos(this);
-            }
+    private void abrirAcessoAlarmesExatos() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            abrirConfiguracoes(new Intent(android.provider.Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,
+                    android.net.Uri.parse("package:" + getPackageName())));
         }
     }
 
-    private void abrirAcessoTelaCheia() {
-        if (Build.VERSION.SDK_INT >= 34) {
-            try {
-                startActivity(new Intent(android.provider.Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT,
-                        android.net.Uri.parse("package:" + getPackageName())));
-            } catch (ActivityNotFoundException erro) {
-                Toast.makeText(this, R.string.alerta_acesso_indisponivel, Toast.LENGTH_LONG).show();
-            }
+    private void abrirAcessoNotificacoes() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            Intent intent = new Intent(NotificacaoUtils.notificacoesPermitidas(this)
+                    ? android.provider.Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS
+                    : android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                    .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, getPackageName())
+                    .putExtra(android.provider.Settings.EXTRA_CHANNEL_ID, NotificacaoUtils.CHANNEL_ID);
+            abrirConfiguracoes(intent);
+        } else {
+            abrirConfiguracoes(new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                    android.net.Uri.parse("package:" + getPackageName())));
+        }
+    }
+
+    private void abrirConfiguracoes(Intent intent) {
+        try {
+            startActivity(intent);
+        } catch (ActivityNotFoundException erro) {
+            Toast.makeText(this, R.string.alerta_acesso_indisponivel, Toast.LENGTH_LONG).show();
         }
     }
 

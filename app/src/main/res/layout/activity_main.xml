@@ -86,12 +86,20 @@
                     </LinearLayout>
                 </LinearLayout>
                 <Button
-                    android:id="@+id/btnPermitirTelaCheia"
+                    android:id="@+id/btnPermitirAlarmesExatos"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="10dp"
                     android:minHeight="48dp"
-                    android:text="@string/alerta_permitir_tela_cheia"
+                    android:text="@string/alerta_permitir_exatos"
+                    android:textAllCaps="false"
+                    android:visibility="gone"/>
+                <Button
+                    android:id="@+id/btnConfigurarNotificacoes"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:minHeight="48dp"
+                    android:text="@string/alerta_configurar_notificacoes"
                     android:textAllCaps="false"
                     android:visibility="gone"/>
             </LinearLayout>

@@ -7,18 +7,15 @@ import android.content.IntentFilter;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
-import android.os.Build;
 import android.os.Bundle;
 import android.view.Gravity;
 import android.view.View;
-import android.view.WindowManager;
 import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 
 import androidx.activity.ComponentActivity;
-import androidx.activity.OnBackPressedCallback;
 import androidx.core.content.ContextCompat;
 
 /** Mostra a dose após o desbloqueio e permite fechar somente o cartão. */
@@ -38,17 +35,6 @@ public class AlarmeActivity extends ComponentActivity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
 
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
-            setTurnScreenOn(true);
-        } else {
-            getWindow().addFlags(WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON);
-        }
-        getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
-            @Override
-            public void handleOnBackPressed() {
-                executarAcao(LembreteReceiver.ACAO_FECHAR_CARTAO);
-            }
-        });
         InsetsUtils.aplicar(this);
         exibirAlerta(getIntent());
     }
@@ -171,7 +157,7 @@ public class AlarmeActivity extends ComponentActivity {
         Button fechar = botao(getString(R.string.alerta_fechar_cartao), Color.rgb(71, 85, 105));
         raiz.addView(fechar, larguraConteudo());
         margem(fechar, 0, 12, 0, 0);
-        fechar.setOnClickListener(view -> executarAcao(LembreteReceiver.ACAO_FECHAR_CARTAO));
+        fechar.setOnClickListener(view -> finish());
 
         return scroll;
     }

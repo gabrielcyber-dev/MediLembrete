@@ -47,10 +47,34 @@ public final class AgendadorNotificacoes {
         long agora = System.currentTimeMillis();
         for (Medicamento medicamento : database.medicamentoDao()
                 .listarAtivosNoPeriodoSync(agora, Long.MAX_VALUE)) {
-            for (Horario horario : database.horarioDao().listarPorMedicamentoSync(medicamento.getId())) {
-                agendarProximaOcorrencia(context, medicamento, horario.getHorario(), agora);
-            }
+            agendarHorarios(context, database, medicamento, agora);
         }
+    }
+
+    static void reagendarMedicamentoSync(Context context, long medicamentoId) {
+        AppDatabase database = AppDatabase.getInstance(context);
+        Medicamento medicamento = database.medicamentoDao().buscarPorIdSync(medicamentoId);
+        if (medicamento == null) {
+            throw new IllegalStateException("Medicamento não encontrado para agendar.");
+        }
+        agendarHorarios(context, database, medicamento, System.currentTimeMillis());
+    }
+
+    private static void agendarHorarios(
+            Context context, AppDatabase database, Medicamento medicamento, long agora
+    ) {
+        for (Horario horario : database.horarioDao().listarPorMedicamentoSync(medicamento.getId())) {
+            agendarProximaOcorrencia(context, medicamento, horario.getHorario(), agora);
+        }
+    }
+
+    static boolean podeAgendarExato(Context context) {
+        AlarmManager manager = context.getSystemService(AlarmManager.class);
+        return manager != null && podeAgendarExato(manager);
+    }
+
+    private static boolean podeAgendarExato(AlarmManager manager) {
+        return Build.VERSION.SDK_INT < Build.VERSION_CODES.S || manager.canScheduleExactAlarms();
     }
 
     static void agendarProximaOcorrencia(
@@ -95,29 +119,33 @@ public final class AgendadorNotificacoes {
                 (AlarmManager) context.getSystemService(Context.ALARM_SERVICE);
 
         if (alarmManager == null) {
-            Log.w(TAG, "AlarmManager indisponível; lembrete não agendado.");
-            return;
+            throw new IllegalStateException("AlarmManager indisponível.");
         }
 
         // A versão anterior identificava o alarme apenas pelo request code.
         cancelarLegado(context, alarmManager, requestCode);
-        agendarNoSistema(alarmManager, instante, pendingIntent);
+        agendarNoSistema(context, alarmManager, instante, pendingIntent);
         Log.i(TAG, "Alarme agendado: " + medicamento.getId() + " / " + instante);
     }
 
     /**
-     * Usa alarme exato quando o usuário autorizou. Se a autorização não existir
-     * ou for revogada durante a operação, utiliza a alternativa menos precisa.
+     * Trata o lembrete solicitado pela pessoa como alarme visível e pontual, inclusive em repouso.
+     * Sem o acesso a alarmes exatos, o Android pode adiar a entrega do lembrete.
      */
     static void agendarNoSistema(
+            Context context,
             AlarmManager alarmManager,
             long instante,
             PendingIntent pendingIntent
     ) {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S
-                || alarmManager.canScheduleExactAlarms()) {
+        if (podeAgendarExato(alarmManager)) {
             try {
-                alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, instante, pendingIntent);
+                PendingIntent abrirAgenda = PendingIntent.getActivity(
+                        context, 0, new Intent(context, MainActivity.class)
+                                .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP),
+                        PendingIntent.FLAG_IMMUTABLE);
+                alarmManager.setAlarmClock(
+                        new AlarmManager.AlarmClockInfo(instante, abrirAgenda), pendingIntent);
                 return;
             } catch (SecurityException erro) {
                 Log.w(TAG, "Permissão de alarme exato indisponível; usando alternativa.", erro);

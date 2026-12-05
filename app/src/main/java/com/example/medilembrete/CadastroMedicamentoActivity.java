@@ -403,19 +403,29 @@ public class CadastroMedicamentoActivity extends AppCompatActivity {
             MedicamentoRepository.Callback callback = new MedicamentoRepository.Callback() {
                 @Override
                 public void aoConcluir(long idSalvo) {
-                    if (estaEditando()) {
-                        AgendadorNotificacoes.cancelar(CadastroMedicamentoActivity.this, anterior);
+                    int mensagem;
+                    try {
+                        if (estaEditando()) {
+                            AgendadorNotificacoes.cancelar(CadastroMedicamentoActivity.this, anterior);
+                        }
+                        AgendadorNotificacoes.reagendarMedicamentoSync(
+                                CadastroMedicamentoActivity.this, idSalvo);
+                        mensagem = mensagemDeMedicamentoSalvo();
+                    } catch (RuntimeException erro) {
+                        android.util.Log.e("CadastroMedicamento", "Falha ao agendar medicamento salvo", erro);
+                        mensagem = R.string.medicamento_salvo_sem_alarme;
                     }
+
                     long agora = System.currentTimeMillis();
                     RegistroDoseRepository doses =
                             new RegistroDoseRepository(AppDatabase.getInstance(CadastroMedicamentoActivity.this));
                     doses.gerarDosesDoDia(agora, null);
                     doses.gerarDosesDoDia(GeradorDeDoses.inicioDoDiaSeguinte(agora), null);
-                    AgendadorNotificacoes.reagendarTodos(CadastroMedicamentoActivity.this);
+                    int mensagemFinal = mensagem;
                     runOnUiThread(() -> {
                         Toast.makeText(CadastroMedicamentoActivity.this,
-                                estaEditando() ? "Medicamento atualizado!" : "Medicamento salvo!",
-                                Toast.LENGTH_SHORT).show();
+                                mensagemFinal,
+                                Toast.LENGTH_LONG).show();
                         setResult(RESULT_OK);
                         finish();
                     });
@@ -440,6 +450,16 @@ public class CadastroMedicamentoActivity extends AppCompatActivity {
             btnSalvar.setEnabled(true);
             Toast.makeText(this, erro.getMessage(), Toast.LENGTH_SHORT).show();
         }
+    }
+
+    private int mensagemDeMedicamentoSalvo() {
+        if (!NotificacaoUtils.notificacoesPermitidas(this)) {
+            return R.string.medicamento_salvo_sem_notificacoes;
+        }
+        if (!AgendadorNotificacoes.podeAgendarExato(this)) {
+            return R.string.medicamento_salvo_alarme_aproximado;
+        }
+        return estaEditando() ? R.string.medicamento_atualizado : R.string.medicamento_salvo;
     }
 
     private int dp(int valor) {

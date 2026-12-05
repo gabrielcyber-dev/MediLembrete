@@ -2,8 +2,16 @@
 <resources>
     <string name="voltar">Voltar</string>
     <string name="alerta_fechar_cartao">Fechar cartão</string>
-    <string name="alerta_permitir_tela_cheia">Permitir alerta em tela cheia</string>
-    <string name="alerta_acesso_indisponivel">Procure o acesso de tela cheia nas configurações do Android.</string>
+    <string name="alerta_marcar_tomado">Marcar como tomado</string>
+    <string name="alerta_adiar">Adiar 5 min</string>
+    <string name="alerta_permitir_exatos">Permitir alarmes exatos</string>
+    <string name="alerta_configurar_notificacoes">Configurar notificações</string>
+    <string name="alerta_acesso_indisponivel">Verifique as permissões do app nas configurações do Android.</string>
+    <string name="medicamento_salvo">Medicamento salvo!</string>
+    <string name="medicamento_atualizado">Medicamento atualizado!</string>
+    <string name="medicamento_salvo_alarme_aproximado">Medicamento salvo. Permita alarmes exatos para evitar atrasos.</string>
+    <string name="medicamento_salvo_sem_notificacoes">Medicamento salvo. Ative as notificações para receber o lembrete.</string>
+    <string name="medicamento_salvo_sem_alarme">Medicamento salvo. O lembrete não foi agendado.</string>
     <string name="historico_marcar_tomada">Marcar como tomada</string>
     <string name="historico_confirmacao_falhou">Não foi possível atualizar esta dose.</string>
 </resources>

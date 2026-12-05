@@ -130,18 +130,18 @@ O aplicativo utiliza permissões Android para:
 - Exibir notificações.
 - Vibrar durante o lembrete.
 - Reagendar lembretes após a reinicialização.
-- Solicitar alarmes com horário exato e exibir alertas em tela cheia, quando permitido pelo Android.
+- Solicitar alarmes com horário exato, quando permitido pelo Android.
 
 Para que os lembretes funcionem como esperado, mantenha as notificações habilitadas e conceda a autorização de alarmes exatos nas configurações do aparelho, caso o sistema solicite.
 
 ### Demonstração
 
-1. Autorize notificações, horários exatos e tela cheia quando disponível.
-2. Cadastre um medicamento fictício para alguns minutos à frente e bloqueie a tela.
-3. Após o alerta, desbloqueie, abra o cartão e toque em **Fechar cartão**. O toque é silenciado e o aviso permanece na central.
-4. Remova o aviso da central. Abra o **Histórico** e selecione **Marcar como tomada** na dose perdida.
+1. Autorize notificações e alarmes exatos.
+2. Cadastre um medicamento fictício para dois minutos à frente, aguarde a confirmação e remova o app dos recentes.
+3. Ao receber o aviso superior, toque nele para abrir o cartão ou use **Adiar 5 min** ou **Marcar como tomado**.
+4. Remova outro aviso da central e confirme a dose perdida pelo **Histórico**.
 
-O acesso à tela cheia depende do Android e do fabricante. Tocar no aviso da central também abre o cartão. Consulte [o roteiro de validação em dispositivo](docs/NOTIFICACOES_ANDROID.md).
+Consulte [o roteiro de validação em dispositivo](docs/NOTIFICACOES_ANDROID.md) para testar também com a tela bloqueada.
 
 ## Diretrizes de código
 

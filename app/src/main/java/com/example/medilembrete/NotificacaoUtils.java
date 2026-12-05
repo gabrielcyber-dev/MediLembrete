@@ -11,6 +11,9 @@ import android.net.Uri;
 import android.os.Build;
 import android.service.notification.StatusBarNotification;
 
+import androidx.annotation.RequiresApi;
+import androidx.core.app.NotificationManagerCompat;
+
 /** Centraliza a configuração do canal usado pelos avisos de medicamentos. */
 public final class NotificacaoUtils {
 
@@ -35,13 +38,37 @@ public final class NotificacaoUtils {
         return "dose:" + medicamentoId + ":";
     }
 
-    static boolean permiteTelaCheia(Context context) {
-        NotificationManager manager = context.getSystemService(NotificationManager.class);
-        return manager != null && (Build.VERSION.SDK_INT < 34 || manager.canUseFullScreenIntent());
+    static boolean notificacoesPermitidas(Context context) {
+        return NotificationManagerCompat.from(context).areNotificationsEnabled();
+    }
+
+    static boolean canalPodeExibirNoTopo(Context context) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
+            return true;
+        }
+        NotificationChannel canal = canalAtual(context.getSystemService(NotificationManager.class));
+        return canal != null && canal.getImportance() >= NotificationManager.IMPORTANCE_HIGH;
+    }
+
+    static boolean canalPermiteVibracao(NotificationManager manager) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
+            return true;
+        }
+        NotificationChannel canal = canalAtual(manager);
+        return canal != null && canal.getImportance() != NotificationManager.IMPORTANCE_NONE
+                && canal.shouldVibrate();
+    }
+
+    @RequiresApi(Build.VERSION_CODES.O)
+    private static NotificationChannel canalAtual(NotificationManager manager) {
+        return manager == null ? null : manager.getNotificationChannel(CHANNEL_ID);
     }
 
     static boolean avisoAtivo(Context context, String chave) {
-        NotificationManager manager = context.getSystemService(NotificationManager.class);
+        return avisoAtivo(context.getSystemService(NotificationManager.class), chave);
+    }
+
+    static boolean avisoAtivo(NotificationManager manager, String chave) {
         if (manager == null) {
             return false;
         }
@@ -61,16 +88,13 @@ public final class NotificacaoUtils {
     }
 
     static void encerrar(Context context, String chave) {
-        cancelarAviso(context, chave);
-        avisarCartao(context, chave);
-    }
-
-    static void cancelarAviso(Context context, String chave) {
+        VibracaoLembretes.encerrar(chave);
         NotificationManager manager = context.getSystemService(NotificationManager.class);
         if (manager != null) {
             // A ação de exclusão só é enviada quando o usuário remove o aviso.
             manager.cancel(chave, ID_AVISO);
         }
+        avisarCartao(context, chave);
     }
 
     static void cancelarDoMedicamento(Context context, long medicamentoId) {

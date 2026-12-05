@@ -7,6 +7,8 @@ import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 import android.graphics.drawable.Icon;
+import android.media.AudioManager;
+import android.media.RingtoneManager;
 import android.net.Uri;
 import android.util.Log;
 
@@ -28,8 +30,6 @@ public class LembreteReceiver extends BroadcastReceiver {
     public static final String ACAO_TOMADO = "com.example.medilembrete.TOMADO";
     public static final String ACAO_ADIAR = "com.example.medilembrete.ADIAR";
     public static final String ACAO_DISPENSADO = "com.example.medilembrete.DISPENSADO";
-
-    static final String ACAO_FECHAR_CARTAO = "com.example.medilembrete.FECHAR_CARTAO";
 
     private static final String TAG = "MedLembreteAlarm";
     private static final long CINCO_MINUTOS_MS = 5 * 60 * 1000L;
@@ -73,14 +73,6 @@ public class LembreteReceiver extends BroadcastReceiver {
             encerrarAlerta(context, chave, medicamentoId, horario);
             return;
         }
-        if (ACAO_FECHAR_CARTAO.equals(acao)) {
-            if (NotificacaoUtils.avisoAtivo(context, chave)) {
-                NotificacaoUtils.cancelarAviso(context, chave);
-                exibirLembrete(context, intent, chave, true);
-            }
-            return;
-        }
-
         Medicamento medicamento = database.medicamentoDao().buscarPorIdSync(medicamentoId);
         if (medicamento == null
                 || !GeradorDeDoses.tratamentoAtivoEm(medicamento.getDataInicio(), medicamento.getDataFim(), instante)
@@ -99,9 +91,20 @@ public class LembreteReceiver extends BroadcastReceiver {
         }
 
         boolean adiado = ACAO_DISPARO_ADIADO.equals(acao) || intent.getBooleanExtra("adiado", false);
-        if (!adiado) {
-            AgendadorNotificacaoProxima.reagendar(context, medicamento, horario, instante);
+        try {
+            publicarDosePendente(context, intent, chave, doses, dose, medicamentoId, instante, adiado);
+        } finally {
+            // O disparo atual deve aparecer mesmo se o sistema falhar ao agendar o próximo.
+            if (!adiado) {
+                AgendadorNotificacaoProxima.reagendar(context, medicamento, horario, instante);
+            }
         }
+    }
+
+    private void publicarDosePendente(
+            Context context, Intent intent, String chave, RegistroDoseDao doses, RegistroDose dose,
+            long medicamentoId, long instante, boolean adiado
+    ) {
         if (dose == null) {
             if (adiado) {
                 return;
@@ -112,11 +115,11 @@ public class LembreteReceiver extends BroadcastReceiver {
             return;
         }
         if (!NotificacaoUtils.avisoAtivo(context, chave)) {
-            exibirLembrete(context, intent, chave, false);
+            exibirLembrete(context, intent, chave);
         }
     }
 
-    private void exibirLembrete(Context context, Intent origem, String chave, boolean silencioso) {
+    private void exibirLembrete(Context context, Intent origem, String chave) {
         NotificacaoUtils.criarCanal(context);
 
         String nome = valorOuPadrao(origem.getStringExtra("nome"), "Seu medicamento");
@@ -138,15 +141,17 @@ public class LembreteReceiver extends BroadcastReceiver {
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
         );
 
-        PendingIntent acaoTomado = criarAcaoPendente(
-                context, origem, ACAO_TOMADO
-        );
-        PendingIntent acaoAdiar = criarAcaoPendente(
-                context, origem, ACAO_ADIAR
-        );
-        PendingIntent acaoDispensada = criarAcaoPendente(
-                context, origem, ACAO_DISPENSADO
-        );
+        NotificationCompat.Action acaoTomado = new NotificationCompat.Action.Builder(
+                R.drawable.ic_medilembrete_marca, context.getString(R.string.alerta_marcar_tomado),
+                criarAcaoPendente(context, origem, ACAO_TOMADO))
+                .setAuthenticationRequired(true)
+                .build();
+        NotificationCompat.Action acaoAdiar = new NotificationCompat.Action.Builder(
+                R.drawable.ic_clock, context.getString(R.string.alerta_adiar),
+                criarAcaoPendente(context, origem, ACAO_ADIAR))
+                .setAuthenticationRequired(true)
+                .build();
+        PendingIntent acaoDispensada = criarAcaoPendente(context, origem, ACAO_DISPENSADO);
 
         String resumo = forma + " • " + dosagem;
         if (quantidade != null && !quantidade.trim().isEmpty()) {
@@ -164,7 +169,8 @@ public class LembreteReceiver extends BroadcastReceiver {
                                 .bigText(resumo + "\nHorário programado: " + horario))
                         .setColor(0xFF1A4FBF)
                         .setPriority(NotificationCompat.PRIORITY_MAX)
-                        .setDefaults(NotificationCompat.DEFAULT_SOUND)
+                        .setSound(RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM),
+                                AudioManager.STREAM_ALARM)
                         .setVibrate(NotificacaoUtils.PADRAO_VIBRACAO)
                         .setOnlyAlertOnce(true)
                         .setCategory(NotificationCompat.CATEGORY_ALARM)
@@ -173,6 +179,9 @@ public class LembreteReceiver extends BroadcastReceiver {
                                 .setSmallIcon(R.drawable.ic_medilembrete_marca)
                                 .setContentTitle("MedLembrete")
                                 .setContentText("Hora do seu medicamento")
+                                .setContentIntent(telaPendente)
+                                .addAction(acaoTomado)
+                                .addAction(acaoAdiar)
                                 .build())
                         // O aviso pode sair da faixa flutuante, mas permanece na central
                         // até uma ação ou remoção explícita pelo usuário.
@@ -180,26 +189,23 @@ public class LembreteReceiver extends BroadcastReceiver {
                         .setAutoCancel(false)
                         .setDeleteIntent(acaoDispensada)
                         .setContentIntent(telaPendente)
-                        .addAction(R.drawable.ic_medilembrete_marca, "Tomado", acaoTomado)
-                        .addAction(R.drawable.ic_clock, "Adiar 5 min", acaoAdiar);
-
-        if (silencioso) {
-            notificacao.setSilent(true).setPriority(NotificationCompat.PRIORITY_LOW);
-        } else if (NotificacaoUtils.permiteTelaCheia(context)) {
-            notificacao.setFullScreenIntent(telaPendente, true);
-        }
+                        .addAction(acaoTomado)
+                        .addAction(acaoAdiar);
 
         try {
-            if (!NotificationManagerCompat.from(context).areNotificationsEnabled()) {
+            if (!NotificacaoUtils.notificacoesPermitidas(context)) {
                 Log.w(TAG, "Notificações desabilitadas pelo sistema");
                 return;
             }
-            Notification aviso = notificacao.build();
-            if (!silencioso) {
-                // O sistema controla a repetição e interrompe o toque ao cancelar o aviso.
-                aviso.flags |= Notification.FLAG_INSISTENT;
+            if (!NotificacaoUtils.canalPodeExibirNoTopo(context)) {
+                Log.w(TAG, "Canal de lembretes sem prioridade alta; confira as configurações.");
             }
+            Notification aviso = notificacao.build();
+            // O Android encerra o toque repetitivo ao abrir a central ou remover o aviso.
+            aviso.flags |= Notification.FLAG_INSISTENT;
             NotificacaoUtils.publicar(context, chave, aviso);
+            VibracaoLembretes.iniciar(context, chave);
+            Log.i(TAG, "Lembrete publicado: " + chave);
         } catch (SecurityException permissaoNegada) {
             Log.e(TAG, "Permissão de notificação negada", permissaoNegada);
         }
@@ -236,7 +242,7 @@ public class LembreteReceiver extends BroadcastReceiver {
                 context, AgendadorNotificacoes.gerarRequestCode(medicamentoId, horario), lembreteAdiado,
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         AgendadorNotificacoes.agendarNoSistema(
-                alarmManager, System.currentTimeMillis() + CINCO_MINUTOS_MS, pendente);
+                context, alarmManager, System.currentTimeMillis() + CINCO_MINUTOS_MS, pendente);
         return true;
     }
 
