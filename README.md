@@ -1,6 +1,6 @@
 # MedLembrete
 
-Aplicativo Android para organização de medicamentos e lembretes de horários. O projeto foi desenvolvido no contexto de um trabalho acadêmico e também é documentado como projeto de portfólio.
+Aplicativo Android para organização de medicamentos, agenda de horários e registro de doses. O MediLembrete começou como um projeto acadêmico em equipe e serve como estudo de caso de Java e Android para portfólio.
 
 O MedLembrete busca ajudar pessoas que precisam manter uma rotina de medicamentos, com atenção especial à clareza das informações, à acessibilidade e à facilidade de uso por pessoas idosas.
 
@@ -57,6 +57,7 @@ app/src/main/
 │   ├── AgendadorNotificacoes.java
 │   ├── AgendadorNotificacaoProxima.java
 │   ├── NotificacaoUtils.java
+│   ├── VibracaoLembretes.java
 │   ├── BootReceiver.java
 │   ├── InsetsUtils.java
 │   └── data/
@@ -102,7 +103,7 @@ Mais detalhes sobre a modelagem estão em [docs/MODELAGEM.md](docs/MODELAGEM.md)
 2. Clone o repositório:
 
    ```bash
-   git clone https://github.com/gabrielcyber-dev/MediLembrete.git
+   git clone --branch codex/medilembrete-auditoria https://github.com/gabrielcyber-dev/MediLembrete.git
    ```
 
 3. Abra a pasta do projeto no Android Studio.
@@ -134,14 +135,13 @@ O aplicativo utiliza permissões Android para:
 
 Para que os lembretes funcionem como esperado, mantenha as notificações habilitadas e conceda a autorização de alarmes exatos nas configurações do aparelho, caso o sistema solicite.
 
-### Demonstração
+### Demonstração e estado da validação
 
-1. Autorize notificações e alarmes exatos.
-2. Cadastre um medicamento fictício para dois minutos à frente, aguarde a confirmação e remova o app dos recentes.
-3. Ao receber o aviso superior, toque nele para abrir o cartão ou use **Adiar 5 min** ou **Marcar como tomado**.
-4. Remova outro aviso da central e confirme a dose perdida pelo **Histórico**.
+1. Cadastre um medicamento fictício, confira os horários calculados e reabra o app para ver o cadastro persistido.
+2. Com o app aberto e as notificações autorizadas, programe um lembrete para alguns minutos à frente. Ao receber o aviso, use **Marcar como tomado** e compare o horário programado com a hora de confirmação no **Histórico**.
+3. Em outro lembrete, teste **Adiar 5 min** e confira se a confirmação ainda atualiza a mesma dose.
 
-Consulte [o roteiro de validação em dispositivo](docs/NOTIFICACOES_ANDROID.md) para testar também com a tela bloqueada.
+A revisão com Java 17 e Android SDK 35 passou em compilação, lint e testes unitários no [GitHub Actions](https://github.com/gabrielcyber-dev/MediLembrete/actions/runs/47541396125). A entrega após remover o app dos recentes ainda apresenta falha no aparelho de teste. Uma dose vencida sem confirmação ou dispensa pode permanecer como **Pendente**. O [roteiro de diagnóstico](docs/NOTIFICACOES_ANDROID.md) mostra como separar o agendamento do Android, a execução do receptor e a exibição da notificação.
 
 ## Diretrizes de código
 
@@ -161,7 +161,9 @@ As convenções de formatação e comentários estão documentadas em [docs/GUIA
 
 ## Contexto do projeto
 
-Projeto acadêmico de desenvolvimento Android, documentado para fins de estudo e portfólio.
+Projeto acadêmico desenvolvido em equipe, com assistência de IA durante a implementação, os testes e a revisão. O histórico do Git preserva as contribuições do grupo e inclui atribuições explícitas de assistência, como nas mudanças de [modelagem com Room](https://github.com/gabrielcyber-dev/MediLembrete/commit/38c7efc) e [cadastro de medicamentos](https://github.com/gabrielcyber-dev/MediLembrete/commit/d995a36).
+
+Para ler o código pela primeira vez, comece por `MedicamentoValidator` e `GeradorDeDoses`, junto com os testes unitários. Depois siga o cadastro em `CadastroMedicamentoActivity`, a gravação em `MedicamentoRepository` e o histórico em `RegistroDoseDao`. O fluxo de lembretes começa em `AgendadorNotificacoes` e chega a `LembreteReceiver`.
 
 ## Próximas melhorias
 
