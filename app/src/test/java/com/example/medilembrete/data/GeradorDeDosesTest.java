@@ -3,6 +3,7 @@ package com.example.medilembrete.data;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.fail;
 
 import org.junit.Test;
@@ -144,5 +145,37 @@ public class GeradorDeDosesTest {
                 GeradorDeDoses.tratamentoAtivoEm(inicio, fim, fim));
         assertFalse("depois do fim",
                 GeradorDeDoses.tratamentoAtivoEm(inicio, fim, fim + 1));
+    }
+    @Test
+    public void proximaOcorrencia_horarioFuturoAindaHoje() {
+        long agora = instanteDeReferencia();
+        long esperado = GeradorDeDoses.instanteDaDose(agora, "20:00");
+        assertEquals(Long.valueOf(esperado),
+                GeradorDeDoses.proximaOcorrencia(agora, agora - 1, null, "20:00"));
+    }
+
+    @Test
+    public void proximaOcorrencia_horarioPassadoVaiParaDiaSeguinte() {
+        long agora = instanteDeReferencia();
+        long esperado = GeradorDeDoses.instanteDaDose(
+                GeradorDeDoses.inicioDoDiaSeguinte(agora), "08:00");
+        assertEquals(Long.valueOf(esperado),
+                GeradorDeDoses.proximaOcorrencia(agora, agora - 1, null, "08:00"));
+    }
+
+    @Test
+    public void proximaOcorrencia_naoAgendaDepoisDoFim() {
+        long agora = instanteDeReferencia();
+        assertNull(GeradorDeDoses.proximaOcorrencia(
+                agora, agora - 1, agora + TimeUnit.MINUTES.toMillis(2), "20:00"));
+    }
+
+    @Test
+    public void proximaOcorrencia_respeitaInicioFuturo() {
+        long agora = instanteDeReferencia();
+        long inicio = GeradorDeDoses.inicioDoDiaSeguinte(agora);
+        long esperado = GeradorDeDoses.instanteDaDose(inicio, "08:00");
+        assertEquals(Long.valueOf(esperado),
+                GeradorDeDoses.proximaOcorrencia(agora, inicio, null, "08:00"));
     }
 }

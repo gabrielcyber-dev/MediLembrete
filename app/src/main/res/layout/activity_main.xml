@@ -163,6 +163,23 @@
                         android:textSize="10sp"/>
                 </LinearLayout>
             </LinearLayout>
+            <Button
+                android:id="@+id/btnPermissoesLembrete"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginHorizontal="16dp"
+                android:minHeight="48dp"
+                android:textAllCaps="false"
+                android:visibility="gone"/>
+            <Button
+                android:id="@+id/btnConfirmarDoses"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginHorizontal="16dp"
+                android:layout_marginBottom="12dp"
+                android:minHeight="48dp"
+                android:text="Ver histórico e confirmar doses"
+                android:textAllCaps="false"/>
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"

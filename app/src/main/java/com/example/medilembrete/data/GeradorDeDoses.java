@@ -96,6 +96,19 @@ public final class GeradorDeDoses {
     }
 
     /**
+     * Próximo horário diário estritamente futuro, dentro do período cadastrado.
+     * Retorna null se o tratamento terminar antes da próxima ocorrência.
+     */
+    public static Long proximaOcorrencia(long agora, long dataInicio, Long dataFim, String horario) {
+        long limite = Math.max(agora, dataInicio - 1);
+        long instante = instanteDaDose(limite, horario);
+        if (instante <= limite) {
+            instante = instanteDaDose(inicioDoDiaSeguinte(limite), horario);
+        }
+        return tratamentoAtivoEm(dataInicio, dataFim, instante) ? instante : null;
+    }
+
+    /**
      * Diz se o tratamento cobre o instante informado.
      * {@code dataFim} nula significa uso contínuo, sem data de término.
      */

@@ -20,7 +20,7 @@ Facilitar o registro de medicamentos, a visualização dos horários e o acompan
 - Lista de medicamentos e tela de detalhes.
 - Edição e exclusão de medicamentos.
 - Persistência local dos dados com Room e SQLite.
-- Registro do histórico de doses.
+- Registro do histórico de doses, incluindo confirmação manual de doses atrasadas com o botão **Já tomei**.
 - Lembretes de alta prioridade com ações para marcar como tomado ou adiar por cinco minutos.
 - Reagendamento de lembretes após a reinicialização do aparelho.
 
@@ -121,7 +121,19 @@ O aplicativo utiliza permissões Android para:
 - Reagendar lembretes após a reinicialização.
 - Solicitar alarmes com horário exato, quando permitido pelo Android.
 
-Para que os lembretes funcionem como esperado, mantenha as notificações habilitadas e conceda a autorização de alarmes exatos nas configurações do aparelho, caso o sistema solicite.
+Para que os lembretes funcionem como esperado, mantenha as notificações habilitadas e conceda a autorização de alarmes exatos nas configurações do aparelho. A tela inicial informa quando uma dessas autorizações está ausente.
+
+Remover o aplicativo dos recentes normalmente não cancela alarmes registrados no sistema. Porém, alguns fabricantes restringem execução em segundo plano; forçar a parada nas configurações cancela alarmes e impede o recebimento até reabrir o app. Sem acesso a alarmes exatos, os lembretes podem atrasar.
+
+### Teste beta (somente dados fictícios)
+
+1. Cadastre um medicamento fictício com um horário alguns minutos no futuro.
+2. Confira as permissões, retire o app dos recentes e aguarde com a tela bloqueada.
+3. Ao receber o aviso, teste **Adiar 5 min**: o histórico deve manter o horário original.
+4. Abra **Histórico** depois do horário, confirme **Já tomei** somente como simulação e confira se o registro muda para Tomado uma única vez.
+5. Repita sem tocar no aviso e após reiniciar o aparelho. Não use Forçar parada como equivalente a remover dos recentes.
+
+O APK de depuração é disponibilizado no artefato `MedLembrete-debug` do workflow Android build quando a compilação termina com sucesso. É destinado a testes, não a uso como única fonte de lembretes reais.
 
 ## Diretrizes de código
 

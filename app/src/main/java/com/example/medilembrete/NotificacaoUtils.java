@@ -30,7 +30,7 @@ public final class NotificacaoUtils {
         );
         canal.setDescription("Avisos importantes dos horários de medicamentos");
 
-        // O canal permite vibração; o receptor mantém o padrão repetitivo até uma ação.
+        // O próprio canal entrega a vibração, sem depender de uma Activity ou do processo.
         canal.enableVibration(true);
         canal.setVibrationPattern(new long[]{0, 900, 450, 900, 450});
 

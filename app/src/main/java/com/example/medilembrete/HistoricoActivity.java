@@ -4,12 +4,20 @@ import android.content.Intent;
 import android.graphics.Color;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.view.Gravity;
+import android.view.View;
+import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.appcompat.app.AlertDialog;
 
 import com.example.medilembrete.data.AppDatabase;
+import com.example.medilembrete.data.GeradorDeDoses;
+import com.example.medilembrete.data.RegistroDoseRepository;
 import com.example.medilembrete.data.entity.Medicamento;
 import com.example.medilembrete.data.entity.RegistroDose;
 import com.example.medilembrete.data.entity.StatusDose;
@@ -28,6 +36,19 @@ public class HistoricoActivity extends AppCompatActivity {
     private LinearLayout listaHistorico;
     private final Map<Long, Medicamento> medicamentosPorId = new HashMap<>();
     private List<RegistroDose> registros = new ArrayList<>();
+    private RegistroDoseRepository dosesRepository;
+    private long diaGerado = -1;
+    private final Handler handler = new Handler(Looper.getMainLooper());
+    private final Runnable atualizarPendencias = new Runnable() {
+        @Override
+        public void run() {
+            long agora = System.currentTimeMillis();
+            if (GeradorDeDoses.inicioDoDia(agora) != diaGerado) gerarAgenda(agora);
+            else dosesRepository.marcarAtrasadasComoPerdidas(agora, null);
+            renderizarHistorico();
+            handler.postDelayed(this, 30_000);
+        }
+    };
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -42,6 +63,7 @@ public class HistoricoActivity extends AppCompatActivity {
                 startActivity(new Intent(this, MeusMedicamentosActivity.class)));
 
         AppDatabase database = AppDatabase.getInstance(this);
+        dosesRepository = new RegistroDoseRepository(database);
 
         // O histórico e os nomes são observados separadamente e combinados na renderização.
         database.medicamentoDao().listarTodos().observe(this, medicamentos -> {
@@ -60,29 +82,52 @@ public class HistoricoActivity extends AppCompatActivity {
         });
     }
 
+    @Override
+    protected void onResume() {
+        super.onResume();
+        gerarAgenda(System.currentTimeMillis());
+        handler.removeCallbacks(atualizarPendencias);
+        handler.post(atualizarPendencias);
+    }
+
+    private void gerarAgenda(long agora) {
+        diaGerado = GeradorDeDoses.inicioDoDia(agora);
+        // Mesmo que um alarme não seja entregue, os horários de hoje ficam disponíveis.
+        dosesRepository.gerarDosesDoDia(agora, quantidade ->
+                dosesRepository.marcarAtrasadasComoPerdidas(System.currentTimeMillis(), null));
+    }
+
+    @Override
+    protected void onPause() {
+        handler.removeCallbacks(atualizarPendencias);
+        super.onPause();
+    }
+
     private void renderizarHistorico() {
         listaHistorico.removeAllViews();
 
         int tomadas = 0;
-        int perdidas = 0;
+        int atrasadas = 0;
+        long agora = System.currentTimeMillis();
 
         for (RegistroDose registro : registros) {
             if (registro.getStatus() == StatusDose.TOMADO) {
                 tomadas++;
-            } else if (registro.getStatus() == StatusDose.PERDIDO) {
-                perdidas++;
+            } else if (registro.getDataHoraProgramada() <= agora) {
+                atrasadas++;
             }
         }
 
         int total = registros.size();
-        int percentualAdesao = total == 0 ? 0 : Math.round(tomadas * 100f / total);
+        int totalDecorrido = tomadas + atrasadas;
+        int percentualAdesao = totalDecorrido == 0 ? 0 : Math.round(tomadas * 100f / totalDecorrido);
 
         TextView resumo = findViewById(R.id.txtAdesao);
         resumo.setText(
                 "Adesão ao tratamento\n"
                         + percentualAdesao + "%  ·  "
                         + tomadas + " tomados  ·  "
-                        + perdidas + " perdidos"
+                        + atrasadas + " sem confirmação"
         );
 
         if (total == 0) {
@@ -106,7 +151,7 @@ public class HistoricoActivity extends AppCompatActivity {
         }
     }
 
-    private TextView criarItemHistorico(
+    private View criarItemHistorico(
             RegistroDose registro,
             SimpleDateFormat formatoData,
             SimpleDateFormat formatoHora
@@ -119,15 +164,39 @@ public class HistoricoActivity extends AppCompatActivity {
                 + " · "
                 + formatoHora.format(dataProgramada);
 
-        String status = obterTextoStatus(registro.getStatus());
+        boolean decorrido = registro.getDataHoraProgramada() <= System.currentTimeMillis();
+        boolean tomado = registro.getStatus() == StatusDose.TOMADO;
+        String status = tomado ? "Tomado" : decorrido ? "Atrasado — sem confirmação" : "Pendente";
 
-        TextView item = new TextView(this);
-        item.setText(nome + "\n" + quando + "     " + status);
-        item.setTextColor(registro.getStatus() == StatusDose.PERDIDO
-                ? Color.rgb(220, 38, 38)
-                : Color.rgb(15, 23, 42));
-        item.setTextSize(14);
-        item.setPadding(dp(16), dp(16), dp(16), dp(16));
+        LinearLayout item = new LinearLayout(this);
+        item.setOrientation(LinearLayout.HORIZONTAL);
+        item.setGravity(Gravity.CENTER_VERTICAL);
+        item.setPadding(dp(16), dp(12), dp(12), dp(12));
+
+        TextView texto = new TextView(this);
+        texto.setText(nome + "\n" + quando + "\n" + status);
+        texto.setTextColor(tomado ? Color.rgb(22, 135, 79)
+                : decorrido ? Color.rgb(180, 83, 9) : Color.rgb(15, 23, 42));
+        texto.setTextSize(14);
+        item.addView(texto, new LinearLayout.LayoutParams(0, -2, 1));
+
+        if (decorrido && !tomado) {
+            Button confirmar = new Button(this);
+            confirmar.setText("✓ Já tomei");
+            confirmar.setAllCaps(false);
+            confirmar.setMinHeight(dp(48));
+            confirmar.setTextColor(Color.rgb(22, 135, 79));
+            confirmar.setContentDescription("Confirmar dose de " + nome + ", " + quando);
+            item.addView(confirmar, new LinearLayout.LayoutParams(-2, -2));
+            confirmar.setOnClickListener(view -> new AlertDialog.Builder(this)
+                    .setTitle("Confirmar registro?")
+                    .setMessage("Você já tomou a dose de " + nome + " programada para " + quando
+                            + "? Confirme somente se já tomou.")
+                    .setNegativeButton("Cancelar", null)
+                    .setPositiveButton("Já tomei", (dialog, which) ->
+                            LembreteReceiver.confirmarPeloHistorico(this, registro))
+                    .show());
+        }
 
         GradientDrawable fundo = new GradientDrawable();
         fundo.setColor(Color.WHITE);
@@ -144,16 +213,6 @@ public class HistoricoActivity extends AppCompatActivity {
         item.setLayoutParams(parametros);
 
         return item;
-    }
-
-    private String obterTextoStatus(StatusDose status) {
-        if (status == StatusDose.TOMADO) {
-            return "Tomado";
-        }
-        if (status == StatusDose.PERDIDO) {
-            return "Perdido";
-        }
-        return "Pendente";
     }
 
     private int dp(int valor) {

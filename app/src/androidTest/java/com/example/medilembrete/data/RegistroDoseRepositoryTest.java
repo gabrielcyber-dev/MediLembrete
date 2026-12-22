@@ -252,4 +252,29 @@ public class RegistroDoseRepositoryTest {
         assertTrue(LiveDataTestUtil.getOrAwaitValue(repository.historico()).isEmpty());
         assertEquals(0, registroDoseDao.pendentesAtrasadas(Long.MAX_VALUE).size());
     }
+    @Test
+    public void confirmarDoseAtrasada_mantemHorarioOriginalEHorarioDaPrimeiraConfirmacao()
+            throws InterruptedException {
+        long medicamentoId = medicamentoComHorarios("Medicamento fictício", null, "08:00");
+        long ontem = hoje - umDia;
+        gerarDoses(ontem);
+        gerarDoses(hoje);
+        marcarPerdidas(GeradorDeDoses.inicioDoDia(hoje));
+
+        long programado = GeradorDeDoses.instanteDaDose(ontem, "08:00");
+        RegistroDose atrasada = registroDoseDao.buscarDoseNoInstante(medicamentoId, programado);
+        assertEquals(StatusDose.PERDIDO, atrasada.getStatus());
+
+        assertTrue(marcarTomada(atrasada.getId(), hoje));
+        assertFalse(marcarTomada(atrasada.getId(), hoje + 1000));
+        RegistroDose confirmada = registroDoseDao.buscarDoseNoInstante(medicamentoId, programado);
+
+        assertEquals(StatusDose.TOMADO, confirmada.getStatus());
+        assertEquals(programado, confirmada.getDataHoraProgramada());
+        assertEquals(Long.valueOf(hoje), confirmada.getDataHoraRegistro());
+        assertEquals(2, LiveDataTestUtil.getOrAwaitValue(repository.historico()).size());
+        RegistroDose doseHoje = registroDoseDao.buscarDoseNoInstante(
+                medicamentoId, GeradorDeDoses.instanteDaDose(hoje, "08:00"));
+        assertEquals(StatusDose.PENDENTE, doseHoje.getStatus());
+    }
 }
